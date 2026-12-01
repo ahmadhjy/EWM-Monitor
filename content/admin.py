@@ -15,7 +15,7 @@ from tinymce.widgets import AdminTinyMCE
 from unfold.admin import ModelAdmin, TabularInline
 
 from .forms import MediaAssetUploadForm
-from .fundamentals import MARKET_SLUG
+from .market_fundamentals import SYMBOLS
 from . import statistics  # Register the permission-protected Statistics dashboard.
 from .models import (
     Article,
@@ -241,7 +241,7 @@ class ForecastMarketAdmin(BilingualAdminMixin, ModelAdmin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_fieldsets(self, request, obj=None):
-        if obj is None or obj.category.slug == MARKET_SLUG:
+        if obj is None or obj.category.slug in SYMBOLS:
             return super().get_fieldsets(request, obj)
         return [
             (title, {**options, "fields": tuple(field for field in options["fields"] if field != "fundamentals_auto_update")})

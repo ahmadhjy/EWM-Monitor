@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh EWM EUR/USD fundamentals from official sources
+Description=Refresh EWM forecast fundamentals from official sources
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -10,6 +10,6 @@ Group=ewm
 WorkingDirectory=/var/www/ewm
 EnvironmentFile=/etc/ewm.env
 ExecStart=/var/www/ewm/.venv/bin/python manage.py sync_fundamentals
-TimeoutStartSec=120
+TimeoutStartSec=180
 NoNewPrivileges=true
 PrivateTmp=true

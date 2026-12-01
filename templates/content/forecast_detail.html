@@ -56,6 +56,7 @@
       <aside class="forecast-rail" aria-label="{% if is_rtl %}بيانات السوق{% else %}Market data{% endif %}">
         <section class="forecast-panel" aria-labelledby="forecasts-fundamentals">
           <h2 id="forecasts-fundamentals">{% if is_rtl %}أبرز البيانات الأساسية{% else %}Key fundamentals{% endif %}</h2>
+          {% if fundamentals_is_crypto_macro %}<p class="forecast-muted">{% if is_rtl %}ظروف السيولة والفائدة في الولايات المتحدة{% else %}U.S. rates and liquidity backdrop{% endif %}</p>{% endif %}
           {% if fundamentals %}
           <div class="forecast-table-wrap" tabindex="0" role="region" aria-labelledby="forecasts-fundamentals">
             <table class="forecast-table">

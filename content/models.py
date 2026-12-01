@@ -254,7 +254,7 @@ class ForecastMarket(models.Model):
     fundamentals_auto_update = models.BooleanField(
         "Use automatic fundamentals",
         default=False,
-        help_text="Available for EUR/USD. Turning this off shows the manually entered figures below.",
+        help_text="Turning this off shows the manually entered figures below.",
     )
     fundamentals_snapshot = models.JSONField(default=dict, blank=True, editable=False)
 

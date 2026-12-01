@@ -131,16 +131,6 @@ def euro_inflation(session, today):
     return result
 
 
-def collect_snapshot(session, today):
-    return {
-        "checked_on": today.isoformat(),
-        "fed": fed_rate(session, today),
-        "ecb": ecb_rate(session, today),
-        "us_cpi": us_inflation(session, today),
-        "euro_hicp": euro_inflation(session, today),
-    }
-
-
 def snapshot_regresses(previous, incoming):
     if not previous:
         return False

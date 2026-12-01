@@ -127,11 +127,11 @@ Content imports are intentionally not part of ewm-deploy. The full legal source 
 
 To verify the latest backup without touching production data, run `sudo bash deploy/verify-backup.sh` from the checkout. It checks archive hashes, reads the media archive, restores PostgreSQL into a uniquely named disposable database, verifies table counts and removes only that temporary database. This restore test passed on the live Droplet.
 
-## Automatic EUR/USD fundamentals
+## Automatic forecast fundamentals
 
-EUR/USD has a daily refresh from the Fed via FRED, ECB, BLS and Eurostat. It uses public endpoints without API keys. The published page reads the last validated snapshot from the database. A failed or older feed response leaves that snapshot in place. Editors can switch to the manual table using **Use automatic fundamentals** in the EUR/USD Forecast market editor.
+The daily refresh pulls rates and inflation for the five forex pairs, EIA weekly stocks and output for crude oil, and public U.S. macro data for metals, crypto and indices. The crypto panels cover rates and liquidity. The published pages read the last validated observations from the database, with each observation's reference date. A failed or older feed preserves the previous snapshot for affected markets. Editors can switch to the manual table using **Use automatic fundamentals** in the Forecast market editor.
 
-After applying migrations and opting in from the EUR/USD editor, install and run the timer on the Droplet:
+After applying migrations, run `python manage.py sync_fundamentals --enable` with the production environment loaded to create records for published forecast categories and enable the supported feeds that pass validation. An editor's opt-out is respected during scheduled runs. Install and run the timer on the Droplet:
 
 ```bash
 sudo install -m 0644 deploy/ewm-fundamentals.service deploy/ewm-fundamentals.timer /etc/systemd/system/

@@ -17,7 +17,7 @@ from django.views.decorators.cache import cache_page
 from django.views.decorators.http import require_POST
 
 from .forms import ContactForm, NewsletterForm
-from .fundamentals import MARKET_SLUG, automatic_fundamentals
+from .market_fundamentals import SYMBOLS, fundamentals_context as automated_market_fundamentals
 from .i18n import is_arabic, ui_text
 from .models import Article, Category, NewsletterSubscriber, Page, Redirect, SiteSettings, localized_value
 
@@ -135,8 +135,8 @@ def forecast_detail(request, category, articles):
     if market:
         if market.weekly_chart and market.weekly_date and market.weekly_date <= today:
             outlook = (market.weekly_outlook_ar if is_arabic() else market.weekly_outlook).strip()
-        if category.slug == MARKET_SLUG and market.fundamentals_auto_update and market.fundamentals_snapshot:
-            fundamentals_context = automatic_fundamentals(market.fundamentals_snapshot)
+        if category.slug in SYMBOLS and market.fundamentals_auto_update and market.fundamentals_snapshot:
+            fundamentals_context = automated_market_fundamentals(category.slug, market.fundamentals_snapshot)
         else:
             first_column = localized_value(market, "fundamentals_left")
             if first_column and market.fundamentals_source and market.fundamentals_date and market.fundamentals_date <= today:

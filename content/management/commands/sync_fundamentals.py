@@ -2,51 +2,72 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 import requests
+from zipfile import BadZipFile
 
-from content.fundamentals import MARKET_SLUG, collect_snapshot, snapshot_regresses
-from content.models import ForecastMarket
+from content.market_fundamentals import PROVIDERS, SYMBOLS, providers_for, snapshot_for, would_regress
+from content.models import Category, ForecastMarket
 
 
 class Command(BaseCommand):
-    help = "Refresh the EUR/USD fundamentals from official public data feeds."
+    help = "Refresh forecast fundamentals from official public data feeds."
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Fetch and validate the data without saving.")
-        parser.add_argument("--enable", action="store_true", help="Turn on EUR/USD automatic updates after a successful refresh.")
+        parser.add_argument("--enable", action="store_true", help="Create missing forecast records and enable verified feeds.")
 
     def handle(self, *args, **options):
-        if options["dry_run"] and options["enable"]:
+        dry_run = options["dry_run"]
+        enable = options["enable"]
+        if dry_run and enable:
             raise CommandError("Choose either --dry-run or --enable.")
-        markets = ForecastMarket.objects.filter(category__slug=MARKET_SLUG, category__is_published=True)
-        if not options["dry_run"] and not markets.filter(fundamentals_auto_update=True).exists():
-            if not options["enable"]:
-                self.stdout.write("Automatic EUR/USD fundamentals are disabled.")
-                return
-            if not markets.exists():
-                raise CommandError("Create a Forecast market record for EUR/USD first.")
 
-        try:
-            with requests.Session() as session:
-                snapshot = collect_snapshot(session, timezone.localdate())
-        except (requests.RequestException, ValueError, TypeError, KeyError, ArithmeticError) as exc:
-            raise CommandError(f"Could not refresh EUR/USD fundamentals: {exc}. Previous figures retained.") from exc
+        categories = Category.objects.filter(is_published=True, slug__endswith="-forecast")
+        if enable:
+            for category in categories:
+                ForecastMarket.objects.get_or_create(category=category, defaults={"symbol": SYMBOLS.get(category.slug, "")})
 
-        if options["dry_run"]:
-            for series, values in snapshot.items():
-                self.stdout.write(f"{series}: {values}")
-            return
+        markets = ForecastMarket.objects.filter(category__in=categories, category__slug__in=SYMBOLS).select_related("category")
+        if dry_run:
+            candidates = [(category.slug, None) for category in categories.filter(slug__in=SYMBOLS)]
+        else:
+            if not enable:
+                markets = markets.filter(fundamentals_auto_update=True)
+            candidates = [(market.category.slug, market.pk) for market in markets]
 
-        with transaction.atomic():
-            market = markets.select_for_update(of=("self",)).first()
-            if market is None or (not market.fundamentals_auto_update and not options["enable"]):
-                self.stdout.write("Automatic EUR/USD fundamentals are disabled.")
-                return
-            if snapshot_regresses(market.fundamentals_snapshot, snapshot):
-                raise CommandError("A feed returned older data. Previous figures retained.")
-            market.fundamentals_snapshot = snapshot
-            if options["enable"]:
-                market.fundamentals_auto_update = True
-                market.save(update_fields=["fundamentals_snapshot", "fundamentals_auto_update"])
-            else:
-                market.save(update_fields=["fundamentals_snapshot"])
-        self.stdout.write(self.style.SUCCESS("EUR/USD fundamentals refreshed successfully."))
+        provider_keys = tuple(dict.fromkeys(key for slug, _ in candidates for key in providers_for(slug)))
+        today = timezone.localdate()
+        feeds = {}
+        with requests.Session() as session:
+            for key in provider_keys:
+                try:
+                    feeds[key] = PROVIDERS[key](session, today)
+                except (requests.RequestException, ValueError, TypeError, KeyError, ArithmeticError, AttributeError, StopIteration, BadZipFile) as exc:
+                    self.stderr.write(f"{key}: {type(exc).__name__}.")
+
+        failed = []
+        refreshed = 0
+        for slug, pk in candidates:
+            try:
+                snapshot = snapshot_for(slug, today, feeds)
+            except KeyError as exc:
+                failed.append(f"{slug} ({exc.args[0]} unavailable)")
+                continue
+            if dry_run:
+                self.stdout.write(f"{slug}: {snapshot}")
+                continue
+            with transaction.atomic():
+                market = markets.select_for_update(of=("self",)).filter(pk=pk).first()
+                if market is None:
+                    continue
+                if would_regress(slug, market.fundamentals_snapshot, snapshot):
+                    failed.append(f"{slug} (a feed returned older data)")
+                    continue
+                ForecastMarket.objects.filter(pk=pk).update(
+                    fundamentals_snapshot=snapshot, fundamentals_auto_update=True,
+                )
+                refreshed += 1
+
+        if not dry_run:
+            self.stdout.write(f"Refreshed {refreshed} forecast market(s).")
+        if failed:
+            raise CommandError(f"Previous figures retained for: {', '.join(failed)}.")
