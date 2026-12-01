@@ -3,7 +3,7 @@ from bs4 import BeautifulSoup
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone, translation
-from .models import Article, Category, Page, SiteSettings
+from .models import Article, Category, ForecastIndicator, ForecastMarket, Page, SiteSettings
 from .templatetags.content_extras import archive_content
 
 
@@ -82,7 +82,7 @@ class EditorialTests(TestCase):
             self.assertNotIn(excerpt, soup.select_one('.article-hero').get_text())
             self.assertEqual(soup.select_one('meta[name="description"]')['content'], description)
             self.assertTrue(soup.select_one('[data-article-body]').get_text(strip=True))
-            archive = BeautifulSoup(self.client.get(prefix + 'gold-forecast/').content, 'html.parser')
+            archive = BeautifulSoup(self.client.get(prefix + 'gold-forecast/?page=1').content, 'html.parser')
             self.assertNotIn(excerpt, archive.select_one('[data-archive-batch]').get_text())
             self.assertTrue(archive.select_one('.archive-entry__body').get_text(strip=True))
             cards = BeautifulSoup(self.client.get(prefix + 'search/', {'q': excerpt}).content, 'html.parser')
@@ -110,8 +110,31 @@ class EditorialTests(TestCase):
             second_ids = {article.pk for article in second.context["articles"]}
             self.assertFalse(first_ids & second_ids)
             self.assertEqual(self.client.get(prefix + "latest-news-and-analysis/?page=3").status_code, 404)
-        self.assertEqual(len(self.client.get("/en/gold-forecast/").context["articles"]), 2)
-        self.assertContains(self.client.get("/en/gold-forecast/"), "data-archive-feed")
+        self.assertEqual(len(self.client.get("/en/gold-forecast/?page=1").context["articles"]), 2)
+        self.assertContains(self.client.get("/en/gold-forecast/?page=1"), "data-archive-feed")
+
+    def test_forecast_dashboard_separates_weekly_outlook_and_published_analysis(self):
+        market = ForecastMarket.objects.create(
+            category=self.market, symbol="XAU/USD", weekly_chart="forecasts/gold.png",
+            weekly_outlook="Weekly scenario", weekly_date=timezone.localdate(),
+            target="123.45", fundamentals_date=timezone.localdate(),
+            fundamentals_left="Gold", fundamentals_source="Example source",
+        )
+        ForecastIndicator.objects.create(market=market, label="Example indicator", first_value="2.5%")
+
+        english = self.client.get("/en/gold-forecast/")
+        self.assertEqual(english.context["latest_analysis"].slug, "forecast-6")
+        self.assertEqual([a.slug for a in english.context["previous_analyses"]], ["forecast-5", "forecast-4", "forecast-3"])
+        self.assertContains(english, "Weekly scenario")
+        self.assertContains(english, "/media/forecasts/gold.png")
+        self.assertContains(english, "Example indicator")
+        self.assertContains(english, "2.5%")
+        self.assertContains(english, 'href="?page=1"')
+        self.assertNotContains(english, 'data-archive-feed')
+        self.assertNotContains(self.client.get("/gold-forecast/"), "Weekly scenario")
+        market.weekly_date = timezone.localdate() + timedelta(days=1)
+        market.save()
+        self.assertNotContains(self.client.get("/en/gold-forecast/"), "Weekly scenario")
 
     def test_archive_full_content_and_stable_pagination(self):
         seen = []
@@ -188,7 +211,7 @@ class EditorialTests(TestCase):
             self.assertEqual(len(soup.select('aside.site-sidebar')), 1, route)
             self.assertFalse(soup.select('.newsletter-form, .newsletter-section, [data-guide-jump], .news-kicker'))
             self.assertTrue(soup.select('.forecast-meta time'))
-        self.assertContains(self.client.get('/en/gold-forecast/'), 'class="archive-entry"')
+        self.assertContains(self.client.get('/en/gold-forecast/'), 'class="forecast-latest"')
 
     def test_uploaded_logo_is_used_and_updates_without_code_changes(self):
         settings = SiteSettings.load()

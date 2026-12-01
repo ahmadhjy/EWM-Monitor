@@ -12,6 +12,7 @@ ARABIC_UI = {
     "Crypto": "العملات الرقمية",
     "Cryptocurrencies": "العملات الرقمية",
     "Stocks": "الأسهم",
+    "Indices": "المؤشرات",
     "Education": "التعليم",
     "Search": "بحث",
     "Search analysis": "البحث في التحليلات",

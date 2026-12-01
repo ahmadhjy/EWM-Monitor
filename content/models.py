@@ -233,6 +233,44 @@ class Category(SEOFields, ArabicSEOFields):
         return self.meta_title or self.name
 
 
+class ForecastMarket(models.Model):
+    category = models.OneToOneField(Category, on_delete=models.CASCADE, related_name="forecast_market")
+    symbol = models.CharField(max_length=24, blank=True)
+    weekly_chart = models.ImageField(upload_to="forecasts/%Y/%m/", blank=True)
+    weekly_outlook = models.TextField("English technical outlook", blank=True)
+    weekly_outlook_ar = models.TextField("Arabic technical outlook", blank=True)
+    weekly_date = models.DateField("Weekly forecast date", blank=True, null=True)
+    target = models.CharField(max_length=32, blank=True)
+    invalidation = models.CharField(max_length=32, blank=True)
+    update_policy = models.TextField("English forecast update policy", blank=True)
+    update_policy_ar = models.TextField("Arabic forecast update policy", blank=True)
+    fundamentals_left = models.CharField("First data column", max_length=60, blank=True)
+    fundamentals_left_ar = models.CharField("First data column in Arabic", max_length=60, blank=True)
+    fundamentals_right = models.CharField("Second data column", max_length=60, blank=True)
+    fundamentals_right_ar = models.CharField("Second data column in Arabic", max_length=60, blank=True)
+    fundamentals_date = models.DateField("Figures as of", blank=True, null=True)
+    fundamentals_source = models.CharField("Data source", max_length=120, blank=True)
+    fundamentals_source_url = models.URLField("Data source URL", blank=True)
+
+    def __str__(self):
+        return self.category.name
+
+
+class ForecastIndicator(models.Model):
+    market = models.ForeignKey(ForecastMarket, on_delete=models.CASCADE, related_name="indicators")
+    label = models.CharField("English indicator label", max_length=100)
+    label_ar = models.CharField("Arabic indicator label", max_length=100, blank=True)
+    first_value = models.CharField(max_length=48)
+    second_value = models.CharField(max_length=48, blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "pk"]
+
+    def __str__(self):
+        return self.label
+
+
 class Article(SEOFields, ArabicSEOFields):
     STATUS_CHOICES = [
         ("draft", "Draft"),

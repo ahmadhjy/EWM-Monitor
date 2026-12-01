@@ -18,7 +18,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import ContactForm, NewsletterForm
 from .i18n import is_arabic, ui_text
-from .models import Article, Category, NewsletterSubscriber, Page, Redirect, SiteSettings
+from .models import Article, Category, NewsletterSubscriber, Page, Redirect, SiteSettings, localized_value
 
 
 def form_rate_limited(request, purpose, limit):
@@ -115,15 +115,52 @@ def article_detail(request, article):
     )
 
 
+def forecast_detail(request, category, articles):
+    market = getattr(category, "forecast_market", None)
+    code = category.slug.removesuffix("-forecast")
+    is_pair = len(code) == 6 and (category.nav_group == "currencies" or code in {"btcusd", "ethusd", "ltcusd"})
+    base, quote = (code[:3].upper(), code[3:].upper()) if is_pair else ("", "")
+    symbol = (market.symbol if market else "") or (f"{base}/{quote}" if is_pair else "")
+    market_type = {"currencies": "Currencies", "commodities": "Commodities"}.get(category.nav_group, "Markets")
+    if code in {"btcusd", "ethusd", "ltcusd", "cryptocurriencies"}:
+        market_type = "Crypto"
+    elif code in {"dow-jones", "nasdaq", "sp-500", "stocks"}:
+        market_type = "Indices"
+    latest = list(articles[:4])
+    outlook = ""
+    fundamentals = []
+    first_column = second_column = ""
+    today = timezone.localdate()
+
+    if market:
+        if market.weekly_chart and market.weekly_date and market.weekly_date <= today:
+            outlook = (market.weekly_outlook_ar if is_arabic() else market.weekly_outlook).strip()
+        first_column = localized_value(market, "fundamentals_left")
+        second_column = localized_value(market, "fundamentals_right")
+        if first_column and market.fundamentals_source and market.fundamentals_date and market.fundamentals_date <= today:
+            fundamentals = [(localized_value(row, "label"), row) for row in market.indicators.all()]
+
+    return render(request, "content/forecast_detail.html", page_context(
+        request, category, category=category, market=market, symbol=symbol, base=base, quote=quote,
+        market_type=ui_text(market_type), weekly_outlook=outlook, fundamentals=fundamentals,
+        update_policy=(market.update_policy_ar if is_arabic() else market.update_policy) if outlook else "",
+        fundamentals_first_column=first_column, fundamentals_second_column=second_column,
+        latest_analysis=latest[0] if latest else None, previous_analyses=latest[1:],
+    ))
+
+
 def category_detail(request, category):
     articles = published_articles().filter(Q(category=category) | Q(additional_categories=category)).distinct()
     is_news = category.slug == "latest-news-and-analysis"
     is_education = category.slug == "education" or category.nav_group == "education"
+    is_forecast = category.slug.endswith("-forecast") and not is_education and not is_news
+    if is_forecast and "page" not in request.GET:
+        return forecast_detail(request, category, articles)
     try:
         page = Paginator(articles, 20 if is_news or is_education else 2).page(request.GET.get("page", 1))
     except InvalidPage:
         raise Http404("Archive page not found")
-    context = page_context(request, category, category=category, articles=page, archive_page_number=page.number)
+    context = page_context(request, category, category=category, articles=page, archive_page_number=page.number, forecast_archive=is_forecast)
     if page.number > 1:
         # Each paginated archive is independently reachable without JavaScript.
         context["canonical_url"] = settings.SITE_URL + request.path + f"?page={page.number}"

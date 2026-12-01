@@ -3,6 +3,7 @@
 {% block content %}
 <header class="archive-heading"><div class="container"><nav class="breadcrumbs" aria-label="{% ui 'Breadcrumb' %}"><a href="{% url 'home' %}">{% ui "Home" %}</a><span>/</span><span aria-current="page">{{ category.display_name }}</span></nav><h1>{{ category.display_name }}</h1>{% if category.display_short_description %}<p>{{ category.display_short_description }}</p>{% endif %}</div></header>
 <section class="open-archive container" aria-label="{% ui 'Latest updates' %}">
+  {% if forecast_archive %}<a class="text-link" href="{{ category.get_absolute_url }}">{% if is_rtl %}العودة إلى صفحة السوق{% else %}Back to market overview{% endif %}</a>{% endif %}
   <div data-archive-feed data-loading="{% if is_rtl %}جارٍ تحميل المقالات…{% else %}Loading articles…{% endif %}" data-error="{% if is_rtl %}تعذّر التحميل. حاول مجدداً أو استخدم رابط الصفحة التالية.{% else %}Could not load articles. Try again or use the next page link.{% endif %}" data-loaded="{% if is_rtl %}تم تحميل المزيد من المقالات.{% else %}More articles loaded.{% endif %}">
     <div data-archive-batch>{% for article in articles %}{% include "content/_archive_article.html" %}{% empty %}<div class="editorial-empty"><h2>{% ui "No published analysis yet" %}</h2><p>{% ui "New updates for this market will appear here." %}</p></div>{% endfor %}</div>
     <div data-archive-controls>{% include "content/_archive_pagination.html" %}</div>

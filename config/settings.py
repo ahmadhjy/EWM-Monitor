@@ -212,6 +212,7 @@ UNFOLD = {
                     {"title": "Articles", "icon": "article", "link": "/admin/content/article/"},
                     {"title": "Pages", "icon": "web", "link": "/admin/content/page/"},
                     {"title": "Categories", "icon": "category", "link": "/admin/content/category/"},
+                    {"title": "Forecast markets", "icon": "monitoring", "link": "/admin/content/forecastmarket/", "permission": lambda request: request.user.has_perm("content.view_forecastmarket") or request.user.has_perm("content.change_forecastmarket") or request.user.has_perm("content.add_forecastmarket")},
                     {"title": "Media", "icon": "image", "link": "/admin/content/mediaasset/"},
                 ],
             },

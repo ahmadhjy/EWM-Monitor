@@ -20,6 +20,8 @@ from .models import (
     Article,
     Category,
     ContactMessage,
+    ForecastIndicator,
+    ForecastMarket,
     MediaAsset,
     MenuItem,
     NewsletterSubscriber,
@@ -206,6 +208,36 @@ class CategoryAdmin(BilingualAdminMixin, ModelAdmin):
     @admin.display(description="Articles")
     def article_count(self, obj):
         return obj.articles.count()
+
+
+class ForecastIndicatorInline(BilingualAdminMixin, TabularInline):
+    model = ForecastIndicator
+    extra = 0
+    fields = ("label", "label_ar", "first_value", "second_value", "order")
+
+
+@admin.register(ForecastMarket)
+class ForecastMarketAdmin(BilingualAdminMixin, ModelAdmin):
+    list_display = ("category", "symbol", "weekly_date", "fundamentals_date")
+    list_select_related = ("category",)
+    search_fields = ("category__name", "symbol")
+    inlines = (ForecastIndicatorInline,)
+    fieldsets = (
+        ("Market", {"fields": ("category", "symbol")}),
+        ("Weekly Elliott Wave forecast", {
+            "description": "Set a date, upload the weekly chart, and enter an outlook for each language you want to show. Targets and invalidation levels are optional.",
+            "fields": ("weekly_chart", "weekly_date", "weekly_outlook_ar", "weekly_outlook", "target", "invalidation", "update_policy_ar", "update_policy"),
+        }),
+        ("Key fundamentals", {
+            "description": "Enter a date, a source, column headings and the indicator rows below. Leave the second column blank for a single-market table.",
+            "fields": ("fundamentals_date", "fundamentals_source", "fundamentals_source_url", "fundamentals_left", "fundamentals_left_ar", "fundamentals_right", "fundamentals_right_ar"),
+        }),
+    )
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "category":
+            kwargs["queryset"] = Category.objects.filter(slug__endswith="-forecast")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(SiteSettings)
