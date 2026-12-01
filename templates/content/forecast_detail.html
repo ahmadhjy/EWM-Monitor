@@ -66,17 +66,25 @@
               </tr></thead>
               <tbody>
                 {% for label, indicator in fundamentals %}
-                <tr><th scope="row">{{ label }}</th><td><bdi>{{ indicator.first_value }}</bdi></td>
-                  {% if fundamentals_second_column %}<td><bdi>{{ indicator.second_value|default:"—" }}</bdi></td>{% endif %}
+                <tr><th scope="row">{{ label }}</th><td><bdi>{{ indicator.first_value }}</bdi>{% if indicator.first_period %}<small class="forecast-period" dir="ltr">{{ indicator.first_period }}</small>{% endif %}</td>
+                  {% if fundamentals_second_column %}<td><bdi>{{ indicator.second_value|default:"—" }}{% if indicator.second_estimated %}*{% endif %}</bdi>{% if indicator.second_period %}<small class="forecast-period" dir="ltr">{{ indicator.second_period }}</small>{% endif %}</td>{% endif %}
                 </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
+          {% if fundamentals_checked_on %}
+          <p class="forecast-source">
+            {% if is_rtl %}آخر تحقق{% else %}Last checked{% endif %} <time datetime="{{ fundamentals_checked_on|date:'Y-m-d' }}">{{ fundamentals_checked_on|date:"j F Y" }}</time>
+            · {% for source_name, source_url in fundamentals_sources %}<a href="{{ source_url }}">{{ source_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% if fundamentals_has_estimates %}<br>{% if is_rtl %}* تقدير أولي من يوروستات{% else %}* Preliminary Eurostat estimate{% endif %}{% endif %}
+          </p>
+          {% else %}
           <p class="forecast-source">
             {% if is_rtl %}البيانات حتى{% else %}Figures as of{% endif %} <time datetime="{{ market.fundamentals_date|date:'Y-m-d' }}">{{ market.fundamentals_date|date:"j F Y" }}</time>
             · {% if market.fundamentals_source_url %}<a href="{{ market.fundamentals_source_url }}">{{ market.fundamentals_source }}</a>{% else %}{{ market.fundamentals_source }}{% endif %}
           </p>
+          {% endif %}
           {% else %}
           <p class="forecast-muted">{% if is_rtl %}لم تُنشر بيانات أساسية لهذا السوق بعد.{% else %}Fundamentals for this market are pending.{% endif %}</p>
           {% endif %}

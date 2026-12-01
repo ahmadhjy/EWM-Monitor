@@ -15,6 +15,7 @@ from tinymce.widgets import AdminTinyMCE
 from unfold.admin import ModelAdmin, TabularInline
 
 from .forms import MediaAssetUploadForm
+from .fundamentals import MARKET_SLUG
 from . import statistics  # Register the permission-protected Statistics dashboard.
 from .models import (
     Article,
@@ -229,8 +230,8 @@ class ForecastMarketAdmin(BilingualAdminMixin, ModelAdmin):
             "fields": ("weekly_chart", "weekly_date", "weekly_outlook_ar", "weekly_outlook", "target", "invalidation", "update_policy_ar", "update_policy"),
         }),
         ("Key fundamentals", {
-            "description": "Enter a date, a source, column headings and the indicator rows below. Leave the second column blank for a single-market table.",
-            "fields": ("fundamentals_date", "fundamentals_source", "fundamentals_source_url", "fundamentals_left", "fundamentals_left_ar", "fundamentals_right", "fundamentals_right_ar"),
+            "description": "Manual figures stay available as a fallback. Enter a date, source, column headings and indicator rows. Leave the second column blank for a single-market table.",
+            "fields": ("fundamentals_auto_update", "fundamentals_date", "fundamentals_source", "fundamentals_source_url", "fundamentals_left", "fundamentals_left_ar", "fundamentals_right", "fundamentals_right_ar"),
         }),
     )
 
@@ -238,6 +239,21 @@ class ForecastMarketAdmin(BilingualAdminMixin, ModelAdmin):
         if db_field.name == "category":
             kwargs["queryset"] = Category.objects.filter(slug__endswith="-forecast")
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_fieldsets(self, request, obj=None):
+        if obj is None or obj.category.slug == MARKET_SLUG:
+            return super().get_fieldsets(request, obj)
+        return [
+            (title, {**options, "fields": tuple(field for field in options["fields"] if field != "fundamentals_auto_update")})
+            for title, options in self.fieldsets
+        ]
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            # Preserve a snapshot written after the editor opened this form.
+            obj.save(update_fields=form.changed_data)
+        else:
+            super().save_model(request, obj, form, change)
 
 
 @admin.register(SiteSettings)

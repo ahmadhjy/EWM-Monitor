@@ -17,6 +17,7 @@ from django.views.decorators.cache import cache_page
 from django.views.decorators.http import require_POST
 
 from .forms import ContactForm, NewsletterForm
+from .fundamentals import MARKET_SLUG, automatic_fundamentals
 from .i18n import is_arabic, ui_text
 from .models import Article, Category, NewsletterSubscriber, Page, Redirect, SiteSettings, localized_value
 
@@ -128,24 +129,29 @@ def forecast_detail(request, category, articles):
         market_type = "Indices"
     latest = list(articles[:4])
     outlook = ""
-    fundamentals = []
-    first_column = second_column = ""
+    fundamentals_context = {}
     today = timezone.localdate()
 
     if market:
         if market.weekly_chart and market.weekly_date and market.weekly_date <= today:
             outlook = (market.weekly_outlook_ar if is_arabic() else market.weekly_outlook).strip()
-        first_column = localized_value(market, "fundamentals_left")
-        second_column = localized_value(market, "fundamentals_right")
-        if first_column and market.fundamentals_source and market.fundamentals_date and market.fundamentals_date <= today:
-            fundamentals = [(localized_value(row, "label"), row) for row in market.indicators.all()]
+        if category.slug == MARKET_SLUG and market.fundamentals_auto_update and market.fundamentals_snapshot:
+            fundamentals_context = automatic_fundamentals(market.fundamentals_snapshot)
+        else:
+            first_column = localized_value(market, "fundamentals_left")
+            if first_column and market.fundamentals_source and market.fundamentals_date and market.fundamentals_date <= today:
+                fundamentals_context = {
+                    "fundamentals": [(localized_value(row, "label"), row) for row in market.indicators.all()],
+                    "fundamentals_first_column": first_column,
+                    "fundamentals_second_column": localized_value(market, "fundamentals_right"),
+                }
 
     return render(request, "content/forecast_detail.html", page_context(
         request, category, category=category, market=market, symbol=symbol, base=base, quote=quote,
-        market_type=ui_text(market_type), weekly_outlook=outlook, fundamentals=fundamentals,
+        market_type=ui_text(market_type), weekly_outlook=outlook,
         update_policy=(market.update_policy_ar if is_arabic() else market.update_policy) if outlook else "",
-        fundamentals_first_column=first_column, fundamentals_second_column=second_column,
         latest_analysis=latest[0] if latest else None, previous_analyses=latest[1:],
+        **fundamentals_context,
     ))
 
 

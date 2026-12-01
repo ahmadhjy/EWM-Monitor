@@ -251,6 +251,12 @@ class ForecastMarket(models.Model):
     fundamentals_date = models.DateField("Figures as of", blank=True, null=True)
     fundamentals_source = models.CharField("Data source", max_length=120, blank=True)
     fundamentals_source_url = models.URLField("Data source URL", blank=True)
+    fundamentals_auto_update = models.BooleanField(
+        "Use automatic fundamentals",
+        default=False,
+        help_text="Available for EUR/USD. Turning this off shows the manually entered figures below.",
+    )
+    fundamentals_snapshot = models.JSONField(default=dict, blank=True, editable=False)
 
     def __str__(self):
         return self.category.name

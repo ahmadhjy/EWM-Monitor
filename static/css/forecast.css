@@ -46,6 +46,7 @@
 .forecast-table :is(th, td) { padding: 8px 5px; text-align: start; border-bottom: 1px solid var(--forecast-rule); overflow-wrap: anywhere; }
 .forecast-table thead { background: #f1f5f9; }
 .forecast-table td, .forecast-facts bdi { font-variant-numeric: tabular-nums; }
+.forecast-period { display: block; color: var(--slate); font-size: .7rem; text-align: match-parent; }
 .forecast-source { margin: 12px 0 0; color: var(--slate); font-size: .74rem; overflow-wrap: anywhere; }
 .forecast-source a { text-decoration: underline; }
 #latest-analysis { scroll-margin-top: 110px; }
