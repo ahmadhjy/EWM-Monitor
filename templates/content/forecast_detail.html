@@ -12,97 +12,42 @@
       <a href="{% url 'home' %}">{% ui "Home" %}</a><span aria-hidden="true">/</span><span aria-current="page">{{ category.display_name }}</span>
     </nav>
 
-    <div class="forecast-overview">
-      <section class="forecast-panel forecast-weekly" aria-labelledby="forecast-market-title">
-        <header class="forecast-panel__header">
-          <div>
-            <p class="forecast-kicker">{% if is_rtl %}توقعات موجات إليوت{% else %}Elliott Wave forecast{% endif %}</p>
-            <h1 id="forecast-market-title">{{ category.display_name }}</h1>
-          </div>
-          {% if weekly_outlook %}<abbr class="forecast-badge" dir="ltr" title="{% if is_rtl %}الإطار الأسبوعي{% else %}Weekly timeframe{% endif %}">W1</abbr>{% endif %}
-        </header>
-        {% if category.display_short_description %}<p class="forecast-intro">{{ category.display_short_description }}</p>{% endif %}
-        {% if weekly_outlook %}
-        <div class="forecast-weekly__grid">
-          <a class="forecast-chart" href="{{ market.weekly_chart.url }}">
-            <img src="{{ market.weekly_chart.url }}" width="760" height="456" fetchpriority="high"
-                 alt="{% if is_rtl %}الرسم البياني الأسبوعي لموجات إليوت{% else %}Weekly Elliott Wave chart{% endif %} · {{ category.display_name }}">
-          </a>
-          <div class="forecast-outlook">
-            <h2>{% if is_rtl %}النظرة الفنية الأسبوعية{% else %}Weekly technical outlook{% endif %}</h2>
-            {{ weekly_outlook|linebreaks }}
-            <dl class="forecast-facts">
-              {% if market.target %}<div><dt>{% if is_rtl %}الهدف{% else %}Target{% endif %}</dt><dd><bdi>{{ market.target }}</bdi></dd></div>{% endif %}
-              {% if market.invalidation %}<div><dt>{% if is_rtl %}مستوى الإبطال{% else %}Invalidation{% endif %}</dt><dd><bdi>{{ market.invalidation }}</bdi></dd></div>{% endif %}
-              <div><dt>{% if is_rtl %}تاريخ النشر{% else %}Published{% endif %}</dt><dd><time datetime="{{ market.weekly_date|date:'Y-m-d' }}">{{ market.weekly_date|date:"j F Y" }}</time></dd></div>
-            </dl>
-          </div>
-        </div>
-        {% if update_policy %}
-        <div class="forecast-policy">
-          <h2>{% if is_rtl %}سياسة تحديث التوقعات{% else %}Forecast update policy{% endif %}</h2>
-          {{ update_policy|linebreaks }}
-        </div>
-        {% endif %}
-        {% else %}
-        <div class="forecast-weekly__empty">
+    <section class="forecast-panel forecast-weekly" aria-labelledby="forecast-market-title">
+      <header class="forecast-panel__header">
+        <h1 id="forecast-market-title">{{ long_term_title }}</h1>
+        {% if weekly_outlook %}<abbr class="forecast-badge" dir="ltr" title="{% if is_rtl %}الإطار الأسبوعي{% else %}Weekly timeframe{% endif %}">W1</abbr>{% endif %}
+      </header>
+      {% if category.display_short_description %}<p class="forecast-intro">{{ category.display_short_description }}</p>{% endif %}
+      {% if weekly_outlook %}
+      <div class="forecast-weekly__grid">
+        <a class="forecast-chart" href="{{ market.weekly_chart.url }}">
+          <img src="{{ market.weekly_chart.url }}" width="620" height="620" fetchpriority="high"
+               alt="{% if is_rtl %}الرسم البياني الأسبوعي لموجات إليوت{% else %}Weekly Elliott Wave chart{% endif %} · {{ category.display_name }}">
+        </a>
+        <div class="forecast-outlook">
           <h2>{% if is_rtl %}النظرة الفنية الأسبوعية{% else %}Weekly technical outlook{% endif %}</h2>
-          <p>{% if is_rtl %}لم يُنشر توقع أسبوعي لهذا السوق بعد.{% else %}A weekly outlook has yet to be published for this market.{% endif %}</p>
-          {% if latest_analysis %}<a class="text-link" href="#latest-analysis">{% if is_rtl %}انتقل إلى أحدث تحليل{% else %}Go to the latest analysis{% endif %} <span aria-hidden="true">↓</span></a>{% endif %}
-        </div>
-        {% endif %}
-      </section>
-
-      <aside class="forecast-rail" aria-label="{% if is_rtl %}بيانات السوق{% else %}Market data{% endif %}">
-        <section class="forecast-panel" aria-labelledby="forecasts-fundamentals">
-          <h2 id="forecasts-fundamentals">{% if is_rtl %}أبرز البيانات الأساسية{% else %}Key fundamentals{% endif %}</h2>
-          {% if fundamentals_is_crypto_macro %}<p class="forecast-muted">{% if is_rtl %}ظروف السيولة والفائدة في الولايات المتحدة{% else %}U.S. rates and liquidity backdrop{% endif %}</p>{% endif %}
-          {% if fundamentals %}
-          <div class="forecast-table-wrap" tabindex="0" role="region" aria-labelledby="forecasts-fundamentals">
-            <table class="forecast-table">
-              <thead><tr>
-                <th scope="col">{% if is_rtl %}المؤشر{% else %}Indicator{% endif %}</th>
-                <th scope="col"><bdi>{{ fundamentals_first_column }}</bdi></th>
-                {% if fundamentals_second_column %}<th scope="col"><bdi>{{ fundamentals_second_column }}</bdi></th>{% endif %}
-              </tr></thead>
-              <tbody>
-                {% for label, indicator in fundamentals %}
-                <tr><th scope="row">{{ label }}</th><td><bdi>{{ indicator.first_value }}</bdi>{% if indicator.first_period %}<small class="forecast-period" dir="ltr">{{ indicator.first_period }}</small>{% endif %}</td>
-                  {% if fundamentals_second_column %}<td><bdi>{{ indicator.second_value|default:"—" }}{% if indicator.second_estimated %}*{% endif %}</bdi>{% if indicator.second_period %}<small class="forecast-period" dir="ltr">{{ indicator.second_period }}</small>{% endif %}</td>{% endif %}
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% if fundamentals_checked_on %}
-          <p class="forecast-source">
-            {% if is_rtl %}آخر تحقق{% else %}Last checked{% endif %} <time datetime="{{ fundamentals_checked_on|date:'Y-m-d' }}">{{ fundamentals_checked_on|date:"j F Y" }}</time>
-            · {% for source_name, source_url in fundamentals_sources %}<a href="{{ source_url }}">{{ source_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
-            {% if fundamentals_has_estimates %}<br>{% if is_rtl %}* تقدير أولي من يوروستات{% else %}* Preliminary Eurostat estimate{% endif %}{% endif %}
-          </p>
-          {% else %}
-          <p class="forecast-source">
-            {% if is_rtl %}البيانات حتى{% else %}Figures as of{% endif %} <time datetime="{{ market.fundamentals_date|date:'Y-m-d' }}">{{ market.fundamentals_date|date:"j F Y" }}</time>
-            · {% if market.fundamentals_source_url %}<a href="{{ market.fundamentals_source_url }}">{{ market.fundamentals_source }}</a>{% else %}{{ market.fundamentals_source }}{% endif %}
-          </p>
-          {% endif %}
-          {% else %}
-          <p class="forecast-muted">{% if is_rtl %}لم تُنشر بيانات أساسية لهذا السوق بعد.{% else %}Fundamentals for this market are pending.{% endif %}</p>
-          {% endif %}
-        </section>
-        <section class="forecast-panel" aria-labelledby="forecast-at-a-glance">
-          <h2 id="forecast-at-a-glance">{% if is_rtl %}لمحة عن السوق{% else %}Market at a glance{% endif %}</h2>
+          {{ weekly_outlook|linebreaks }}
           <dl class="forecast-facts">
-            <div><dt>{% if is_rtl %}الأداة{% else %}Instrument{% endif %}</dt><dd>{% if symbol %}<bdi>{{ symbol }}</bdi>{% else %}{{ category.display_name }}{% endif %}</dd></div>
-            {% if base %}
-            <div><dt>{% if is_rtl %}عملة الأساس{% else %}Base currency{% endif %}</dt><dd><bdi>{{ base }}</bdi></dd></div>
-            <div><dt>{% if is_rtl %}عملة التسعير{% else %}Quote currency{% endif %}</dt><dd><bdi>{{ quote }}</bdi></dd></div>
-            {% endif %}
-            <div><dt>{% if is_rtl %}فئة السوق{% else %}Market{% endif %}</dt><dd>{{ market_type }}</dd></div>
+            {% if market.target %}<div><dt>{% if is_rtl %}الهدف{% else %}Target{% endif %}</dt><dd><bdi>{{ market.target }}</bdi></dd></div>{% endif %}
+            {% if market.invalidation %}<div><dt>{% if is_rtl %}مستوى الإبطال{% else %}Invalidation{% endif %}</dt><dd><bdi>{{ market.invalidation }}</bdi></dd></div>{% endif %}
+            <div><dt>{% if is_rtl %}تاريخ النشر{% else %}Published{% endif %}</dt><dd><time datetime="{{ market.weekly_date|date:'Y-m-d' }}">{{ market.weekly_date|date:"j F Y" }}</time></dd></div>
           </dl>
-        </section>
-      </aside>
-    </div>
+        </div>
+      </div>
+      {% if update_policy %}
+      <div class="forecast-policy">
+        <h2>{% if is_rtl %}سياسة تحديث التوقعات{% else %}Forecast update policy{% endif %}</h2>
+        {{ update_policy|linebreaks }}
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="forecast-weekly__empty">
+        <h2>{% if is_rtl %}النظرة الفنية الأسبوعية{% else %}Weekly technical outlook{% endif %}</h2>
+        <p>{% if is_rtl %}لم يُنشر توقع أسبوعي لهذا السوق بعد.{% else %}A weekly outlook has yet to be published for this market.{% endif %}</p>
+        {% if latest_analysis %}<a class="text-link" href="#latest-analysis">{% if is_rtl %}انتقل إلى أحدث تحليل{% else %}Go to the latest analysis{% endif %} <span aria-hidden="true">↓</span></a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
 
     <section class="forecast-panel" id="latest-analysis" aria-labelledby="forecast-latest-heading">
       <div class="forecast-panel__header forecast-panel__header--rule"><h2 id="forecast-latest-heading">{% if is_rtl %}أحدث تحليل{% else %}Latest analysis{% endif %}</h2></div>
@@ -128,6 +73,43 @@
       {% endif %}
     </section>
 
+    <section class="forecast-panel" aria-labelledby="forecasts-fundamentals">
+      <h2 id="forecasts-fundamentals">{% if is_rtl %}أبرز البيانات الأساسية{% else %}Key fundamentals{% endif %}</h2>
+      {% if fundamentals_is_crypto_macro %}<p class="forecast-muted">{% if is_rtl %}ظروف السيولة والفائدة في الولايات المتحدة{% else %}U.S. rates and liquidity backdrop{% endif %}</p>{% endif %}
+      {% if fundamentals %}
+      <div class="forecast-table-wrap" tabindex="0" role="region" aria-labelledby="forecasts-fundamentals">
+        <table class="forecast-table">
+          <thead><tr>
+            <th scope="col">{% if is_rtl %}المؤشر{% else %}Indicator{% endif %}</th>
+            <th scope="col"><bdi>{{ fundamentals_first_column }}</bdi></th>
+            {% if fundamentals_second_column %}<th scope="col"><bdi>{{ fundamentals_second_column }}</bdi></th>{% endif %}
+          </tr></thead>
+          <tbody>
+            {% for label, indicator in fundamentals %}
+            <tr><th scope="row">{{ label }}</th><td><bdi>{{ indicator.first_value }}</bdi>{% if indicator.first_period %}<small class="forecast-period" dir="ltr">{{ indicator.first_period }}</small>{% endif %}</td>
+              {% if fundamentals_second_column %}<td><bdi>{{ indicator.second_value|default:"—" }}{% if indicator.second_estimated %}*{% endif %}</bdi>{% if indicator.second_period %}<small class="forecast-period" dir="ltr">{{ indicator.second_period }}</small>{% endif %}</td>{% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if fundamentals_checked_on %}
+      <p class="forecast-source">
+        {% if is_rtl %}آخر تحقق{% else %}Last checked{% endif %} <time datetime="{{ fundamentals_checked_on|date:'Y-m-d' }}">{{ fundamentals_checked_on|date:"j F Y" }}</time>
+        · {% for source_name, source_url in fundamentals_sources %}<a href="{{ source_url }}">{{ source_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+        {% if fundamentals_has_estimates %}<br>{% if is_rtl %}* تقدير أولي من يوروستات{% else %}* Preliminary Eurostat estimate{% endif %}{% endif %}
+      </p>
+      {% else %}
+      <p class="forecast-source">
+        {% if is_rtl %}البيانات حتى{% else %}Figures as of{% endif %} <time datetime="{{ market.fundamentals_date|date:'Y-m-d' }}">{{ market.fundamentals_date|date:"j F Y" }}</time>
+        · {% if market.fundamentals_source_url %}<a href="{{ market.fundamentals_source_url }}">{{ market.fundamentals_source }}</a>{% else %}{{ market.fundamentals_source }}{% endif %}
+      </p>
+      {% endif %}
+      {% else %}
+      <p class="forecast-muted">{% if is_rtl %}لم تُنشر بيانات أساسية لهذا السوق بعد.{% else %}Fundamentals for this market are pending.{% endif %}</p>
+      {% endif %}
+    </section>
+
     {% if previous_analyses %}
     <section class="forecast-panel" aria-labelledby="forecast-history-heading">
       <div class="forecast-panel__header forecast-panel__header--rule">
@@ -146,19 +128,7 @@
     </section>
     {% endif %}
 
-    {% if category.display_body %}
-    <section class="forecast-panel forecast-guide" id="market-guide" aria-labelledby="forecast-about-market">
-      <article class="prose">
-        <h2 id="forecast-about-market">{% ui "About" %} {{ category.display_name }}</h2>
-        {{ category.display_body|localized_content }}
-      </article>
-    </section>
-    {% endif %}
-
-    <details class="forecast-panel forecast-more">
-      <summary>{% if is_rtl %}أحدث التوقعات عبر الأسواق{% else %}Latest forecasts across markets{% endif %}</summary>
-      {% include "content/_sidebar.html" with compact=True %}
-    </details>
+    {% include "content/_forecast_guide.html" %}
   </div>
 </div>
 {% endblock %}

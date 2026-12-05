@@ -226,7 +226,7 @@ class ForecastMarketAdmin(BilingualAdminMixin, ModelAdmin):
     fieldsets = (
         ("Market", {"fields": ("category", "symbol")}),
         ("Weekly Elliott Wave forecast", {
-            "description": "Set a date, upload the weekly chart, and enter an outlook for each language you want to show. Targets and invalidation levels are optional.",
+            "description": "Set a date, upload a square 620 × 620 px chart, and enter an outlook for each language you want to show. Targets and invalidation levels are optional.",
             "fields": ("weekly_chart", "weekly_date", "weekly_outlook_ar", "weekly_outlook", "target", "invalidation", "update_policy_ar", "update_policy"),
         }),
         ("Key fundamentals", {

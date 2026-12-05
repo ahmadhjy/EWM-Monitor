@@ -118,15 +118,14 @@ def article_detail(request, article):
 
 def forecast_detail(request, category, articles):
     market = getattr(category, "forecast_market", None)
-    code = category.slug.removesuffix("-forecast")
-    is_pair = len(code) == 6 and (category.nav_group == "currencies" or code in {"btcusd", "ethusd", "ltcusd"})
-    base, quote = (code[:3].upper(), code[3:].upper()) if is_pair else ("", "")
-    symbol = (market.symbol if market else "") or (f"{base}/{quote}" if is_pair else "")
-    market_type = {"currencies": "Currencies", "commodities": "Commodities"}.get(category.nav_group, "Markets")
-    if code in {"btcusd", "ethusd", "ltcusd", "cryptocurriencies"}:
-        market_type = "Crypto"
-    elif code in {"dow-jones", "nasdaq", "sp-500", "stocks"}:
-        market_type = "Indices"
+    arabic = is_arabic()
+    name = category.display_name.strip()
+    if arabic:
+        long_term_title = f"{name} على المدى الطويل"
+    elif name.casefold().endswith(" forecast"):
+        long_term_title = f"{name[:-len(' forecast')]} Forecast: Long-Term"
+    else:
+        long_term_title = f"{name} Forecast: Long-Term"
     latest = list(articles[:4])
     outlook = ""
     fundamentals_context = {}
@@ -134,7 +133,7 @@ def forecast_detail(request, category, articles):
 
     if market:
         if market.weekly_chart and market.weekly_date and market.weekly_date <= today:
-            outlook = (market.weekly_outlook_ar if is_arabic() else market.weekly_outlook).strip()
+            outlook = (market.weekly_outlook_ar if arabic else market.weekly_outlook).strip()
         if category.slug in SYMBOLS and market.fundamentals_auto_update and market.fundamentals_snapshot:
             fundamentals_context = automated_market_fundamentals(category.slug, market.fundamentals_snapshot)
         else:
@@ -147,9 +146,9 @@ def forecast_detail(request, category, articles):
                 }
 
     return render(request, "content/forecast_detail.html", page_context(
-        request, category, category=category, market=market, symbol=symbol, base=base, quote=quote,
-        market_type=ui_text(market_type), weekly_outlook=outlook,
-        update_policy=(market.update_policy_ar if is_arabic() else market.update_policy) if outlook else "",
+        request, category, category=category, market=market, long_term_title=long_term_title,
+        weekly_outlook=outlook,
+        update_policy=(market.update_policy_ar if arabic else market.update_policy) if outlook else "",
         latest_analysis=latest[0] if latest else None, previous_analyses=latest[1:],
         **fundamentals_context,
     ))

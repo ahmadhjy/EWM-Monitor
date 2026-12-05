@@ -127,6 +127,15 @@ class EditorialTests(TestCase):
         self.assertEqual([a.slug for a in english.context["previous_analyses"]], ["forecast-5", "forecast-4", "forecast-3"])
         self.assertContains(english, "Weekly scenario")
         self.assertContains(english, "/media/forecasts/gold.png")
+        dashboard = BeautifulSoup(english.content, "html.parser")
+        self.assertEqual(dashboard.select_one("h1").get_text(strip=True), "Gold Forecast: Long-Term")
+        self.assertEqual(
+            [section.get("aria-labelledby") for section in dashboard.select(".forecast-dashboard__inner > section")][:3],
+            ["forecast-market-title", "forecast-latest-heading", "forecasts-fundamentals"],
+        )
+        chart = dashboard.select_one(".forecast-chart img")
+        self.assertEqual((chart["width"], chart["height"]), ("620", "620"))
+        self.assertIsNone(dashboard.select_one("#forecast-at-a-glance, .forecast-more, .forecast-kicker"))
         self.assertContains(english, "Example indicator")
         self.assertContains(english, "2.5%")
         self.assertContains(english, 'href="?page=1"')
@@ -157,7 +166,11 @@ class EditorialTests(TestCase):
             self.assertEqual(self.client.get(f"/en/gold-forecast/?page={invalid}").status_code, 404)
 
     def test_guide_languages_are_independent_and_optional(self):
-        self.assertContains(self.client.get("/en/gold-forecast/"), 'id="market-guide"')
+        for url in ("/en/gold-forecast/", "/en/gold-forecast/?page=1"):
+            guide = BeautifulSoup(self.client.get(url).content, "html.parser").select_one("details#market-guide")
+            self.assertIsNotNone(guide)
+            self.assertFalse(guide.has_attr("open"))
+            self.assertIn("English guide", guide.get_text())
         self.assertNotContains(self.client.get("/gold-forecast/"), 'id="market-guide"')
         self.market.body_ar = "<p><br></p>"
         self.market.save()
@@ -208,7 +221,8 @@ class EditorialTests(TestCase):
             response = self.client.get(route)
             self.assertEqual(response.status_code, 200, route)
             soup = BeautifulSoup(response.content, 'html.parser')
-            self.assertEqual(len(soup.select('aside.site-sidebar')), 1, route)
+            sidebar_count = 0 if route == '/en/gold-forecast/' else 1
+            self.assertEqual(len(soup.select('aside.site-sidebar')), sidebar_count, route)
             self.assertFalse(soup.select('.newsletter-form, .newsletter-section, [data-guide-jump], .news-kicker'))
             self.assertTrue(soup.select('.forecast-meta time'))
         self.assertContains(self.client.get('/en/gold-forecast/'), 'class="forecast-latest"')

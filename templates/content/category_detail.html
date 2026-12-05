@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static content_extras %}
+{% block extra_head %}{% if forecast_archive %}<link rel="stylesheet" href="{% static 'css/forecast.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <header class="archive-heading"><div class="container"><nav class="breadcrumbs" aria-label="{% ui 'Breadcrumb' %}"><a href="{% url 'home' %}">{% ui "Home" %}</a><span>/</span><span aria-current="page">{{ category.display_name }}</span></nav><h1>{{ category.display_name }}</h1>{% if category.display_short_description %}<p>{{ category.display_short_description }}</p>{% endif %}</div></header>
 <section class="open-archive container" aria-label="{% ui 'Latest updates' %}">
@@ -10,6 +11,6 @@
     <p class="archive-status" role="status" aria-live="polite" data-archive-status></p>
   </div>
 </section>
-{% if category.display_body %}<section class="market-guide section--soft" id="market-guide" tabindex="-1"><div class="container"><article class="prose"><span class="eyebrow">{% ui "Market guide" %}</span><h2>{% ui "About" %} {{ category.display_name }}</h2>{{ category.display_body|localized_content }}</article></div></section>{% endif %}
+{% if forecast_archive %}{% include "content/_forecast_guide.html" %}{% elif category.display_body %}<section class="market-guide section--soft" id="market-guide" tabindex="-1"><div class="container"><article class="prose"><span class="eyebrow">{% ui "Market guide" %}</span><h2>{% ui "About" %} {{ category.display_name }}</h2>{{ category.display_body|localized_content }}</article></div></section>{% endif %}
 {% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/archive.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,9 @@
+{% load content_extras %}
+{% with guide=category.display_body %}
+{% if guide %}
+<details class="forecast-panel forecast-guide" id="market-guide">
+  <summary><h2>{% ui "About" %} {{ category.display_name }}</h2></summary>
+  <article class="prose">{{ guide|localized_content }}</article>
+</details>
+{% endif %}
+{% endwith %}
