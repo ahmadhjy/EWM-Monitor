@@ -162,16 +162,19 @@ def category_detail(request, category):
     if is_forecast and "page" not in request.GET:
         return forecast_detail(request, category, articles)
     try:
-        page = Paginator(articles, 20 if is_news or is_education else 2).page(request.GET.get("page", 1))
+        page = Paginator(articles, 20 if is_news or is_education or is_forecast else 2).page(request.GET.get("page", 1))
     except InvalidPage:
         raise Http404("Archive page not found")
-    context = page_context(request, category, category=category, articles=page, archive_page_number=page.number, forecast_archive=is_forecast)
+    context = page_context(
+        request, category, category=category, articles=page, archive_page_number=page.number,
+        forecast_archive=is_forecast, archive_first_page_url=request.path + ("?page=1" if is_forecast else ""),
+    )
     if page.number > 1:
         # Each paginated archive is independently reachable without JavaScript.
         context["canonical_url"] = settings.SITE_URL + request.path + f"?page={page.number}"
         # Different language editions can have different page counts/content.
         # Link language alternatives to their archive entry pages, not nonexistent pages.
-    if is_news:
+    if is_news or is_forecast:
         stories = list(page.object_list)
         context.update(
             news_archive=True,

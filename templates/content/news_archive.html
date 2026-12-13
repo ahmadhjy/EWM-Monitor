@@ -1,6 +1,9 @@
 {% extends "base.html" %}
-{% load content_extras %}
+{% load static content_extras %}
+{% block extra_head %}{% if forecast_archive %}<link rel="stylesheet" href="{% static 'css/forecast.css' %}">{% endif %}{% endblock %}
 {% block page_layout %}
 {% include "content/_news_gallery.html" %}
-{% if category.display_body %}<section class="market-guide section--soft"><div class="container"><article class="prose">{{ category.display_body|localized_content }}</article></div></section>{% endif %}
+{% if forecast_archive %}
+<div class="container">{% include "content/_forecast_guide.html" %}</div>
+{% elif category.display_body %}<section class="market-guide section--soft"><div class="container"><article class="prose">{{ category.display_body|localized_content }}</article></div></section>{% endif %}
 {% endblock %}

@@ -83,8 +83,8 @@ class EditorialTests(TestCase):
             self.assertEqual(soup.select_one('meta[name="description"]')['content'], description)
             self.assertTrue(soup.select_one('[data-article-body]').get_text(strip=True))
             archive = BeautifulSoup(self.client.get(prefix + 'gold-forecast/?page=1').content, 'html.parser')
-            self.assertNotIn(excerpt, archive.select_one('[data-archive-batch]').get_text())
-            self.assertTrue(archive.select_one('.archive-entry__body').get_text(strip=True))
+            self.assertNotIn(excerpt, archive.select_one('.news-gallery').get_text())
+            self.assertIsNotNone(archive.select_one('.news-lead__link'))
             cards = BeautifulSoup(self.client.get(prefix + 'search/', {'q': excerpt}).content, 'html.parser')
             self.assertEqual(cards.select_one('.article-card__copy p').get_text(), excerpt)
 
@@ -110,8 +110,6 @@ class EditorialTests(TestCase):
             second_ids = {article.pk for article in second.context["articles"]}
             self.assertFalse(first_ids & second_ids)
             self.assertEqual(self.client.get(prefix + "latest-news-and-analysis/?page=3").status_code, 404)
-        self.assertEqual(len(self.client.get("/en/gold-forecast/?page=1").context["articles"]), 2)
-        self.assertContains(self.client.get("/en/gold-forecast/?page=1"), "data-archive-feed")
 
     def test_forecast_dashboard_separates_weekly_outlook_and_published_analysis(self):
         market = ForecastMarket.objects.create(
@@ -145,25 +143,36 @@ class EditorialTests(TestCase):
         market.save()
         self.assertNotContains(self.client.get("/en/gold-forecast/"), "Weekly scenario")
 
-    def test_archive_full_content_and_stable_pagination(self):
-        seen = []
-        for number in range(1, 5):
-            response = self.client.get(f"/en/gold-forecast/?page={number}")
-            self.assertEqual(response.status_code, 200)
-            page_ids = [entry.pk for entry in response.context["articles"]]
-            seen.extend(page_ids)
-            soup = BeautifulSoup(response.content, "html.parser")
-            self.assertEqual(len(soup.select("h1")), 1)
-            self.assertEqual(len(soup.select("[data-archive-entry]")), len(page_ids))
-            self.assertIn("Complete body", soup.select_one(".archive-entry__body").get_text())
-            canonical = soup.select_one('link[rel="canonical"]')["href"]
-            self.assertTrue(canonical.endswith(f"?page={number}" if number > 1 else "/en/gold-forecast/"))
-            if number < 4:
-                self.assertEqual(soup.select_one('[data-archive-next]')["href"], f"?page={number + 1}")
-        self.assertEqual(len(seen), 7)
-        self.assertEqual(len(set(seen)), 7)
-        for invalid in ("0", "-1", "five", "999"):
-            self.assertEqual(self.client.get(f"/en/gold-forecast/?page={invalid}").status_code, 404)
+    def test_forecast_archive_uses_market_cards_and_links_back_to_archive_page_one(self):
+        for index in range(7, 23):
+            Article.objects.create(
+                title=f"Forecast {index}", title_ar=f"توقع {index}", slug=f"forecast-{index}",
+                body="<p>Complete body</p>", body_ar="<p>تحليل كامل</p>", category=self.market,
+                status="published", published_at=self.stamp,
+            )
+        for prefix in ("/", "/en/"):
+            path = prefix + "gold-forecast/"
+            first = self.client.get(path + "?page=1")
+            second = self.client.get(path + "?page=2")
+            for response, count in ((first, 20), (second, 3)):
+                soup = BeautifulSoup(response.content, "html.parser")
+                self.assertEqual(len(soup.select("h1")), 1)
+                self.assertEqual(len(soup.select(".news-lead, .news-small")), count)
+                self.assertIsNotNone(soup.select_one(".latest-forecasts"))
+                self.assertNotContains(response, "data-archive-feed")
+                self.assertNotContains(response, "js/archive.js")
+                self.assertNotIn(self.report, list(response.context["articles"]))
+                self.assertNotIn("Complete body", soup.select_one(".news-gallery").get_text())
+            first_soup = BeautifulSoup(first.content, "html.parser")
+            second_soup = BeautifulSoup(second.content, "html.parser")
+            self.assertEqual(first_soup.select_one('.news-pagination [rel="next"]')["href"], "?page=2")
+            self.assertEqual(second_soup.select_one('.news-pagination [rel="prev"]')["href"], path + "?page=1")
+            self.assertTrue(second_soup.select_one('link[rel="canonical"]')["href"].endswith(path + "?page=2"))
+            first_ids = {article.pk for article in first.context["articles"]}
+            second_ids = {article.pk for article in second.context["articles"]}
+            self.assertFalse(first_ids & second_ids)
+            for invalid in ("0", "-1", "five", "3"):
+                self.assertEqual(self.client.get(path + f"?page={invalid}").status_code, 404)
 
     def test_guide_languages_are_independent_and_optional(self):
         for url in ("/en/gold-forecast/", "/en/gold-forecast/?page=1"):
