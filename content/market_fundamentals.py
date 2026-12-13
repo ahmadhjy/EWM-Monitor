@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 
 from .fundamentals import (
     FED_CSV, MARKET_SLUG, SOURCES, automatic_fundamentals, ecb_rate, euro_inflation,
-    fed_rate, fetch, latest_month, percent, snapshot_regresses, us_inflation,
+    fed_rate, fetch, latest_month, percent, us_inflation,
 )
 from .i18n import is_arabic
 
@@ -56,7 +56,8 @@ for slug in ("dow-jones-forecast", "nasdaq-forecast", "sp-500-forecast"):
 BIS = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.AU+GB+CA+JP"
 OECD = "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,/AUS+CAN+GBR.M.N.CPI.PA._T.N.GY"
 JAPAN = "https://www.stat.go.jp/english/"
-EIA = "https://ir.eia.gov/wpsr/table1.csv"
+EIA = "https://ir.eia.gov/wpsr/psw01.2.csv"
+EIA_HISTORY = "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx"
 FRED_METRICS = ("DFII10", "DGS10", "DTWEXBGS", "WALCL", "INDPRO")
 EXTRA_SOURCES = {
     "bis": ("BIS policy rates", "https://data.bis.org/topics/CBPOL"),
@@ -138,7 +139,10 @@ def fred_indicators(session, today):
         if not values:
             continue
         if series == "INDPRO":
-            observed = latest_month((period for period in values if period.replace(year=period.year - 1) in values), today)
+            try:
+                observed = latest_month((period for period in values if period.replace(year=period.year - 1) in values), today)
+            except ValueError:
+                continue
             previous = observed.replace(year=observed.year - 1)
             value = percent(100 * (values[observed] / values[previous] - 1), 1)
         else:
@@ -157,20 +161,49 @@ def fred_indicators(session, today):
 
 
 def oil_indicators(session, today):
-    rows = list(csv.reader(StringIO(fetch(session, EIA).text, newline="")))
-    stock_header = next(row for row in rows if row and row[0] == "STUB_1" and row[1] != "STUB_2")
-    supply_header = next(row for row in rows if row[:2] == ["STUB_1", "STUB_2"])
-    observed = datetime.strptime(stock_header[1], "%m/%d/%y").date()
-    supply_date = datetime.strptime(supply_header[2], "%m/%d/%y").date()
-    if observed != supply_date or not today - timedelta(days=21) <= observed <= today:
-        raise ValueError("EIA weekly observation dates do not match or are out of range")
-    stocks = next(row for row in rows if row and row[0] == "Commercial (Excluding SPR)")
-    output = next(row for row in rows if len(row) > 2 and row[0].strip() == "Crude Oil Supply" and "Domestic Production" in row[1])
-    return {
-        "oil_stocks": reading(observed, f"{Decimal(stocks[1]):,.1f}M bbl"),
-        "oil_change": reading(observed, f"{Decimal(stocks[3]):+,.1f}M bbl"),
-        "oil_output": reading(observed, f"{Decimal(output[2].replace(',', '')) / 1000:,.2f}M b/d"),
-    }
+    series = {"WCESTUS1": ("thousand barrels", "oil_stocks"), "WCRFPUS2": ("thousand barrels per day", "oil_output")}
+    results = {}
+    stocks = None
+    for row in csv_rows(fetch(session, EIA).text.lstrip("\ufeff")):
+        code = row["Sourcekey"]
+        if code not in series or row["Frequency"] != "Weekly" or row.get("Suppression_Flag") or not row["Value"]:
+            continue
+        units, key = series[code]
+        observed = date.fromisoformat(row["Date"])
+        if row["Units"] != units or not today - timedelta(days=21) <= observed <= today:
+            continue
+        amount = Decimal(row["Value"]) / 1000
+        if not amount.is_finite() or key in results and observed.isoformat() < results[key]["date"]:
+            continue
+        if key == "oil_stocks":
+            stocks = (observed, amount)
+            results[key] = reading(observed, f"{amount:,.1f}M bbl")
+        else:
+            results[key] = reading(observed, f"{amount:,.2f}M b/d")
+
+    if stocks:
+        observed, amount = stocks
+        try:
+            previous = previous_oil_stocks(session, observed - timedelta(days=7))
+            results["oil_change"] = reading(observed, f"{amount - previous:+,.1f}M bbl")
+        except (RequestException, ValueError, ArithmeticError):
+            pass
+    return results
+
+
+def previous_oil_stocks(session, day):
+    response = fetch(session, EIA_HISTORY, n="PET", s="WCESTUS1", f="W")
+    soup = BeautifulSoup(response.content, "html.parser")
+    for month in soup.select("td.B6"):
+        if month.get_text(strip=True) == day.strftime("%Y-%b"):
+            for date_cell in month.parent.select("td.B5"):
+                if date_cell.get_text(strip=True) == day.strftime("%m/%d"):
+                    value = date_cell.find_next_sibling("td", class_="B3")
+                    if value:
+                        previous = Decimal(value.get_text(strip=True).replace(",", "")) / 1000
+                        if previous.is_finite():
+                            return previous
+    raise ValueError("Previous week of EIA stock data unavailable")
 
 
 PROVIDERS = {
@@ -190,33 +223,51 @@ def providers_for(slug):
     return list(dict.fromkeys(key if key in PROVIDERS else "fred" for key, _ in MACRO_ROWS[slug]))
 
 
-def snapshot_for(slug, today, data):
-    sources = {key: data[key] for key in providers_for(slug)}
+def market_readings(slug, data):
     if slug == MARKET_SLUG:
-        return {"checked_on": today.isoformat(), **sources}
+        return {key: data.get(key) for key in providers_for(slug)}
+    us = data.get("us_cpi")
+    us_cpi = reading(date.fromisoformat(us["date"]), us["headline"], monthly=True) if us else None
     if slug in FX:
         area, country, _, _ = FX[slug]
-        observations = {
-            "fed": sources["fed"], "local_rate": sources["bis"][area],
-            "us_cpi": reading(date.fromisoformat(sources["us_cpi"]["date"]), sources["us_cpi"]["headline"], monthly=True),
-            "local_cpi": sources["oecd"][country] if country else sources["japan"],
+        return {
+            "fed": data.get("fed"), "local_rate": data.get("bis", {}).get(area),
+            "us_cpi": us_cpi, "local_cpi": data.get("oecd", {}).get(country) if country else data.get("japan"),
         }
-    else:
-        available = {**sources, **sources.get("fred", {}), **sources.get("eia", {})}
-        if "us_cpi" in available:
-            cpi = available["us_cpi"]
-            available["us_cpi"] = reading(date.fromisoformat(cpi["date"]), cpi["headline"], monthly=True)
-        observations = {key: available[key] for key, _ in MACRO_ROWS[slug]}
-    return {"checked_on": today.isoformat(), "observations": observations}
+    available = {**data.get("fred", {}), **data.get("eia", {}), "fed": data.get("fed"), "us_cpi": us_cpi}
+    return {key: available.get(key) for key, _ in MACRO_ROWS[slug]}
 
 
-def would_regress(slug, previous, snapshot):
-    if not previous:
-        return False
-    if slug == MARKET_SLUG:
-        return snapshot_regresses(previous, snapshot)
-    return any(value["date"] < previous["observations"].get(key, {}).get("date", "")
-               for key, value in snapshot["observations"].items())
+def merge_snapshot(slug, today, data, previous):
+    readings = market_readings(slug, data)
+    saved = previous if slug == MARKET_SLUG else previous.get("observations", {})
+    observations, failed = {}, []
+    refreshed = False
+    for key, incoming in readings.items():
+        existing = saved.get(key)
+        if incoming is None:
+            failed.append(f"{key} unavailable")
+        elif existing and (
+            incoming["date"] < existing["date"]
+            or (key == "fed" and incoming.get("effective_on", existing.get("effective_on", "")) < existing.get("effective_on", "")) or (
+                key == "euro_hicp" and datetime.fromisoformat(incoming["updated_at"]) < datetime.fromisoformat(existing["updated_at"])
+            )
+        ):
+            failed.append(f"{key} feed returned older data")
+        else:
+            observations[key] = incoming
+            refreshed = True
+            continue
+        if existing:
+            observations[key] = existing
+
+    if not refreshed:
+        return (dict(previous, partial=True) if previous else None), failed
+    snapshot = {"checked_on": max(today.isoformat(), previous.get("checked_on", ""))}
+    snapshot.update(observations if slug == MARKET_SLUG else {"observations": observations})
+    if failed:
+        snapshot["partial"] = True
+    return snapshot, failed
 
 
 def fundamentals_context(slug, snapshot):
@@ -231,7 +282,7 @@ def fundamentals_context(slug, snapshot):
         for name, item in (("first", first), ("second", second)):
             if item:
                 cells[f"{name}_value"] = item["value"]
-                cells[f"{name}_period"] = item["date"][:7] if item.get("monthly") else item["date"]
+                cells[f"{name}_period"] = item["date"][:7] if item.get("monthly") else item.get("effective_on", item["date"])
         return cells
 
     if slug in FX:
@@ -239,12 +290,12 @@ def fundamentals_context(slug, snapshot):
         column_names = (US, name) if usd_first else (name, US)
         rows = []
         for label, us_key, local_key in ((POLICY, "fed", "local_rate"), (CPI, "us_cpi", "local_cpi")):
-            us, local = inputs[us_key], inputs[local_key]
+            us, local = inputs.get(us_key), inputs.get(local_key)
             rows.append((label[language], cells(us, local) if usd_first else cells(local, us)))
         sources = (SOURCES[0], SOURCES[2], EXTRA_SOURCES["bis"], EXTRA_SOURCES["japan" if slug == "usdjpy-forecast" else "oecd"])
     else:
         column_names = (("Latest reading", "أحدث قراءة"), ("", ""))
-        rows = [(label[language], cells(inputs[key])) for key, label in MACRO_ROWS[slug]]
+        rows = [(label[language], cells(inputs.get(key))) for key, label in MACRO_ROWS[slug]]
         sources = []
         if "eia" in providers_for(slug):
             sources.append(EXTRA_SOURCES["eia"])
@@ -260,6 +311,7 @@ def fundamentals_context(slug, snapshot):
         "fundamentals_first_column": column_names[0][language],
         "fundamentals_second_column": column_names[1][language],
         "fundamentals_checked_on": date.fromisoformat(snapshot["checked_on"]),
+        "fundamentals_partial": snapshot.get("partial", False),
         "fundamentals_sources": sources,
         "fundamentals_is_crypto_macro": slug in {"btcusd-forecast", "ethusd-forecast"},
     }

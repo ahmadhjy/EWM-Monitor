@@ -2,5 +2,19 @@
 {% load content_extras %}
 {% block content %}
 <section class="page-hero"><div class="page-hero__mesh"></div><div class="container"><nav class="breadcrumbs" aria-label="{% ui 'Breadcrumb' %}"><a href="{% url 'home' %}">{% ui "Home" %}</a><span>/</span><span aria-current="page">{{ page.display_title }}</span></nav>{% if page.display_eyebrow %}<span class="eyebrow eyebrow--light">{{ page.display_eyebrow }}</span>{% endif %}<h1>{{ page.display_title }}</h1>{% if page.display_excerpt %}<p>{{ page.display_excerpt }}</p>{% endif %}</div></section>
-<section class="section"><div class="container prose-layout"><article class="prose">{{ page.display_body|localized_content }}</article></div></section>
+<section class="section"><div class="container prose-layout"><article class="prose">{{ page.display_body|localized_content }}
+{% if page.slug == 'privacy-policy' %}
+<section>
+  {% if is_rtl %}
+  <h2>إحصاءات المتصفّح على الموقع</h2>
+  <p>يستخدم الموقع معرّفاً عشوائياً في متصفّحك لاحتساب الزيارات المتكرّرة ضمن اليوم والشهر. يتغيّر المعرّف كل شهر، وتُحفظ قيمه المرمّزة حسب الفترة لمدة تصل إلى 180 يوماً.</p>
+  <label><input type="checkbox" data-traffic-opt-out> إيقاف إحصاءات المتصفّح على هذا الجهاز</label>
+  {% else %}
+  <h2>Website browser statistics</h2>
+  <p>The site uses a random browser identifier to count repeat visits within a day and month. It changes each month, and its period-specific hashes are retained for up to 180 days.</p>
+  <label><input type="checkbox" data-traffic-opt-out> Turn off EWM browser statistics on this browser</label>
+  {% endif %}
+</section>
+{% endif %}
+</article></div></section>
 {% endblock %}

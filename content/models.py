@@ -563,6 +563,28 @@ class TrafficDaily(models.Model):
         constraints = [models.UniqueConstraint(fields=("date", "path", "language", "device", "referrer", "country"), name="unique_traffic_daily_bucket")]
 
 
+class BrowserPageView(models.Model):
+    """One confirmation per document, with no reader or page identifier."""
+
+    document = models.UUIDField(primary_key=True, editable=False)
+    date = models.DateField(db_index=True)
+
+    class Meta:
+        default_permissions = ()
+
+
+class BrowserVisitor(models.Model):
+    """A distinct browser within one calendar day or month."""
+
+    period = models.CharField(max_length=5)
+    start = models.DateField(db_index=True)
+    digest = models.CharField(max_length=64)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=("period", "start", "digest"), name="unique_browser_visitor_period")]
+
+
 class LivePresence(models.Model):
     """Short lived, anonymous browser tab presence for the editor dashboard."""
 

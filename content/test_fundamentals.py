@@ -70,10 +70,12 @@ class FundamentalsSyncTests(TestCase):
         self.market.save(update_fields=["fundamentals_auto_update"])
         self.assertContains(self.client.get("/en/eurusd-forecast/"), "Manual rate")
 
-    def test_failed_or_older_refresh_keeps_last_snapshot(self):
+    def test_failed_or_older_source_preserves_its_values_but_updates_the_rate(self):
         self.market.fundamentals_auto_update = True
         self.market.fundamentals_snapshot = SNAPSHOT
         self.market.save()
+        new_rate = {"date": "2026-12-10", "value": "4.00%–4.25%"}
+        self.feeds["fed"].return_value = new_rate
         self.feeds["euro_hicp"].side_effect = Timeout("Test provider timeout")
         with self.assertRaisesMessage(CommandError, "Previous figures retained"):
             call_command("sync_fundamentals", stdout=StringIO(), stderr=StringIO())
@@ -81,10 +83,28 @@ class FundamentalsSyncTests(TestCase):
         older = deepcopy(SNAPSHOT)
         older["euro_hicp"]["date"] = "2026-10-01"
         self.feeds["euro_hicp"].return_value = older["euro_hicp"]
-        with self.assertRaisesMessage(CommandError, "a feed returned older data"):
+        with self.assertRaisesMessage(CommandError, "feed returned older data"):
             call_command("sync_fundamentals", stdout=StringIO())
         self.market.refresh_from_db()
-        self.assertEqual(self.market.fundamentals_snapshot, SNAPSHOT)
+        self.assertEqual(self.market.fundamentals_snapshot, dict(SNAPSHOT, fed=new_rate, partial=True))
+        page = self.client.get("/en/eurusd-forecast/")
+        self.assertContains(page, new_rate["value"])
+        self.assertContains(page, "Some readings could not be refreshed")
+
+    def test_fred_indicators_failure_does_not_block_bitcoin_rate(self):
+        category = Category.objects.create(slug="btcusd-forecast", name="Bitcoin Forecast")
+        market = ForecastMarket.objects.create(category=category, fundamentals_auto_update=True, fundamentals_snapshot={
+            "checked_on": "2026-12-09", "observations": {
+                "fed": SNAPSHOT["fed"], "DFII10": {"date": "2026-12-07", "value": "2.89%"},
+            },
+        })
+        self.feeds["fed"].return_value = {"date": "2026-12-10", "value": "4.00%–4.25%"}
+        with patch.dict(PROVIDERS, {"fred": Mock(side_effect=Timeout())}):
+            with self.assertRaisesMessage(CommandError, "btcusd-forecast"):
+                call_command("sync_fundamentals", stdout=StringIO(), stderr=StringIO())
+        market.refresh_from_db()
+        self.assertEqual(market.fundamentals_snapshot["observations"]["DFII10"]["value"], "2.89%")
+        self.assertContains(self.client.get("/en/btcusd-forecast/"), "4.00%–4.25%")
 
     def test_unavailable_eurostat_does_not_block_cad_and_keeps_currency_order(self):
         from bs4 import BeautifulSoup
@@ -99,6 +119,8 @@ class FundamentalsSyncTests(TestCase):
                 call_command("sync_fundamentals", enable=True, stdout=StringIO(), stderr=StringIO())
         self.feeds["fed"].assert_called_once()
         self.assertTrue(ForecastMarket.objects.get(category=category).fundamentals_auto_update)
+        self.market.refresh_from_db()
+        self.assertTrue(self.market.fundamentals_snapshot["partial"])
         page = BeautifulSoup(self.client.get("/en/usdcad-forecast/").content, "html.parser")
         self.assertEqual([th.get_text(strip=True) for th in page.select(".forecast-table thead th")], ["Indicator", "US", "Canada"])
         self.assertIn("2.50%", page.select(".forecast-table tbody td")[1].get_text())

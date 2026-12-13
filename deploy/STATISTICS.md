@@ -26,6 +26,20 @@ Counter increments are atomic. Old aggregates are pruned after 180 days on the
 next counted request. Existing server access logs have separate retention rules.
 Do not mistake basic bot filtering for a guarantee that every count is human.
 
+## Browser-confirmed views and unique visitors
+
+The dashboard keeps server views and browser confirmations separate. A visible
+document can use its signed, expiring confirmation token once, through the same
+beacon as live presence. A confirmation demonstrates browser activity and can
+still include automation running a real browser.
+
+Calendar day and month use the website timezone. A first-party random browser
+value rotates each month. The server stores distinct period-specific hashes for
+up to 180 days. The hashes have no page, country or referrer attached to them.
+The dashboard counts distinct browsers for each calendar month directly. Daily
+counts cannot be added to derive a monthly count. Earlier traffic cannot be
+backfilled. Readers can turn off browser statistics from the privacy policy.
+
 ## One-time Google Search Console setup
 
 1. Verify the Domain property `elliottwavemonitor.com` in Search Console. Add the

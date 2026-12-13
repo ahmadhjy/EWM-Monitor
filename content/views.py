@@ -17,6 +17,7 @@ from django.views.decorators.cache import cache_page
 from django.views.decorators.http import require_POST
 
 from .forms import ContactForm, NewsletterForm
+from .browser_statistics import browser_view_grant
 from .market_fundamentals import SYMBOLS, fundamentals_context as automated_market_fundamentals
 from .i18n import is_arabic, ui_text
 from .models import Article, Category, NewsletterSubscriber, Page, Redirect, SiteSettings, localized_value
@@ -78,6 +79,7 @@ def page_context(request, obj=None, **extra):
         "canonical_url": canonical,
         "alternate_ar_url": alternates.get("ar", settings.SITE_URL + "/"),
         "alternate_en_url": alternates.get("en", settings.SITE_URL + "/en/"),
+        "browser_view": browser_view_grant(request),
         **extra,
     }
 
@@ -350,7 +352,7 @@ def health(request):
 
 
 def error_404(request, exception):
-    return render(request, "404.html", page_context(request, page_title=("الصفحة غير موجودة" if is_arabic() else "Page not found")), status=404)
+    return render(request, "404.html", page_context(request, page_title=("الصفحة غير موجودة" if is_arabic() else "Page not found"), browser_view=None), status=404)
 
 
 def error_500(request):

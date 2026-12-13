@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 from bs4 import BeautifulSoup
 
 from django.contrib.auth import get_user_model
@@ -13,7 +14,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
-from .models import TrafficDaily
+from .models import BrowserPageView, BrowserVisitor, TrafficDaily
 from .search_console import page_number, search_report
 from .traffic import TrafficMiddleware
 
@@ -109,8 +110,17 @@ class StatisticsAdminTests(TestCase):
         self.client.force_login(self.user)
         TrafficDaily.objects.create(date=timezone.localdate(), path='/en/', language='en', device='Desktop', referrer='<script>alert(1)</script>', views=7)
         TrafficDaily.objects.create(date=timezone.localdate()-timedelta(days=10), path='/', language='ar', device='Mobile', views=3)
+        today = timezone.localdate()
+        BrowserPageView.objects.bulk_create([BrowserPageView(document=uuid4(), date=today) for _ in range(2)])
+        BrowserVisitor.objects.create(start=today, period="day", digest="a" * 64)
+        BrowserVisitor.objects.create(start=today.replace(day=1), period="month", digest="b" * 64)
         response = self.client.get('/admin/content/trafficdaily/?days=7')
         self.assertEqual(response.context['views'], 7)
+        self.assertEqual(response.context['confirmed_views'], 2)
+        self.assertEqual(response.context['today_unique'], 1)
+        self.assertEqual(response.context['month_unique'], 1)
+        self.assertIsNone(response.context['trend'][0]['confirmed'])
+        self.assertContains(response, 'Browser-confirmed views')
         self.assertContains(response, '&lt;script&gt;')
         self.assertNotContains(response, '<script>alert(1)</script>')
         response = self.client.get('/admin/content/trafficdaily/?days=invalid')

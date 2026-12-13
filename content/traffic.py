@@ -1,4 +1,4 @@
-"""Aggregate page views, without visitor identifiers, cookies or tracking JS."""
+"""Aggregate counts of public HTML responses."""
 import logging
 import re
 from datetime import timedelta
@@ -14,7 +14,20 @@ from .models import TrafficDaily
 from .geography import request_country
 
 BOT = re.compile(r"bot|spider|crawl|slurp|headless|lighthouse|python|curl|wget|monitor|preview|facebookexternalhit", re.I)
+PUBLIC_ROUTES = {"home", "content_detail", "search", "contact"}
 logger = logging.getLogger(__name__)
+
+
+def eligible_document(request):
+    match = request.resolver_match
+    agent = request.META.get("HTTP_USER_AGENT", "")
+    return (
+        settings.TRAFFIC_STATS_ENABLED and settings.SITE_INDEXING_ENABLED
+        and request.method == "GET" and match and match.url_name in PUBLIC_ROUTES
+        and not request.user.is_staff and agent and not BOT.search(agent)
+        and request.META.get("HTTP_DNT") != "1" and request.META.get("HTTP_SEC_GPC") != "1"
+        and request.META.get("HTTP_SEC_FETCH_DEST", "document") == "document"
+    )
 
 
 class TrafficMiddleware:
@@ -23,19 +36,9 @@ class TrafficMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if not settings.TRAFFIC_STATS_ENABLED or not settings.SITE_INDEXING_ENABLED:
+        if response.status_code != 200 or "text/html" not in response.get("Content-Type", "") or not eligible_document(request):
             return response
-        match = request.resolver_match
-        agent = request.META.get("HTTP_USER_AGENT", "")
-        if (
-            request.method != "GET" or response.status_code != 200
-            or "text/html" not in response.get("Content-Type", "")
-            or not match or match.url_name not in {"home", "content_detail", "search", "contact"}
-            or request.user.is_staff or not agent or BOT.search(agent)
-            or request.META.get("HTTP_DNT") == "1" or request.META.get("HTTP_SEC_GPC") == "1"
-            or request.META.get("HTTP_SEC_FETCH_DEST", "document") != "document"
-        ):
-            return response
+        agent = request.META["HTTP_USER_AGENT"]
         today = timezone.localdate()
         referrer = "Direct / unknown"
         try:

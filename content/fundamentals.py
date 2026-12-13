@@ -3,11 +3,15 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from io import StringIO
 
+from bs4 import BeautifulSoup
+from requests import RequestException
+
 from .i18n import is_arabic
 
 
 MARKET_SLUG = "eurusd-forecast"
 FED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+FED_POLICY_RATES = "https://www.federalreserve.gov/monetarypolicy/openmarket.htm"
 ECB_SERIES = "D.U2.EUR.4F.KR.DFR.LEV"
 ECB_CSV = f"https://data-api.ecb.europa.eu/service/data/FM/{ECB_SERIES}"
 BLS_API = "https://api.bls.gov/publicAPI/v1/timeseries/data"
@@ -17,7 +21,7 @@ BLS_MONTHS = {f"M{month:02d}" for month in range(1, 13)}
 EUROSTAT_API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
 EUROSTAT_CORE = "TOT_X_NRG_FOOD"
 SOURCES = (
-    ("Federal Reserve (FRED)", "https://fred.stlouisfed.org/graph/?id=DFEDTARL,DFEDTARU"),
+    ("Federal Reserve", FED_POLICY_RATES),
     ("ECB", f"https://data.ecb.europa.eu/data/datasets/FM/FM.{ECB_SERIES}"),
     ("BLS", "https://www.bls.gov/news.release/cpi.htm"),
     ("Eurostat", "https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr"),
@@ -36,7 +40,41 @@ def percent(value, places):
     return f"{value.quantize(Decimal(10) ** -places, rounding=ROUND_HALF_UP):f}%"
 
 
+def board_target_rate(session, today):
+    soup = BeautifulSoup(fetch(session, FED_POLICY_RATES).content, "html.parser")
+    effective = {}
+    for table in soup.select("table.pubtables"):
+        headers = [cell.get_text(strip=True) for cell in table.select("tr:first-child th")]
+        heading = table.find_previous("h4")
+        if headers != ["Date", "Increase", "Decrease", "Level (%)"] or not heading:
+            continue
+        year = heading.get_text(strip=True)
+        if not year.isdecimal() or len(year) != 4:
+            continue
+        for row in table.select("tr"):
+            fields = row.find_all("td", recursive=False)
+            if len(fields) != 4:
+                continue
+            observed = datetime.strptime(f"{fields[0].get_text(' ', strip=True).split('*')[0].strip()} {year}", "%B %d %Y").date()
+            effective[observed] = fields[3].get_text(strip=True)
+    last_change = max(day for day in effective if day <= today)
+    bounds = effective[last_change].split("-")
+    if len(bounds) != 2:
+        raise ValueError("Unexpected Federal Reserve target range")
+    lower, upper = map(Decimal, bounds)
+    if not lower.is_finite() or not upper.is_finite() or lower > upper:
+        raise ValueError("Invalid Federal Reserve target range")
+    return {"date": today.isoformat(), "effective_on": last_change.isoformat(), "value": f"{percent(lower, 2)}–{percent(upper, 2)}"}
+
+
 def fed_rate(session, today):
+    try:
+        return board_target_rate(session, today)
+    except (RequestException, ValueError, ArithmeticError):
+        return fred_target_rate(session, today)
+
+
+def fred_target_rate(session, today):
     csv_data = fetch(session, FED_CSV, id="DFEDTARL,DFEDTARU", cosd=today - timedelta(days=14))
     recent = {}
     for row in csv.DictReader(StringIO(csv_data.text)):
@@ -131,38 +169,33 @@ def euro_inflation(session, today):
     return result
 
 
-def snapshot_regresses(previous, incoming):
-    if not previous:
-        return False
-    return any(incoming[series]["date"] < previous[series]["date"] for series in (
-        "fed", "ecb", "us_cpi", "euro_hicp",
-    )) or datetime.fromisoformat(incoming["euro_hicp"]["updated_at"]) < datetime.fromisoformat(previous["euro_hicp"]["updated_at"])
-
-
 def automatic_fundamentals(snapshot):
     arabic = is_arabic()
-    us = snapshot["us_cpi"]
-    euro = snapshot["euro_hicp"]
+    us = snapshot.get("us_cpi", {})
+    euro = snapshot.get("euro_hicp", {})
+    fed, ecb = snapshot.get("fed", {}), snapshot.get("ecb", {})
     rows = [(
         "الفائدة (الفيدرالي / إيداع المركزي الأوروبي)" if arabic else "Policy rate (Fed target / ECB deposit)",
-        {"first_value": snapshot["fed"]["value"], "second_value": snapshot["ecb"]["value"]},
+        {"first_value": fed.get("value"), "second_value": ecb.get("value"),
+         "first_period": fed.get("effective_on", fed.get("date")), "second_period": ecb.get("date")},
     )]
     for key, label in (
         ("headline", "التضخم العام (سنويًا)" if arabic else "Headline inflation (YoY)"),
         ("core", "التضخم الأساسي (سنويًا)" if arabic else "Core inflation (YoY)"),
     ):
         rows.append((label, {
-            "first_value": us[key],
-            "first_period": us["date"][:7],
-            "second_value": euro[key],
-            "second_period": euro["date"][:7],
-            "second_estimated": euro[f"{key}_estimated"],
+            "first_value": us.get(key),
+            "first_period": us.get("date", "")[:7],
+            "second_value": euro.get(key),
+            "second_period": euro.get("date", "")[:7],
+            "second_estimated": euro.get(f"{key}_estimated", False),
         }))
     return {
         "fundamentals": rows,
         "fundamentals_first_column": "الولايات المتحدة" if arabic else "US",
         "fundamentals_second_column": "منطقة اليورو" if arabic else "Euro area",
         "fundamentals_checked_on": date.fromisoformat(snapshot["checked_on"]),
+        "fundamentals_partial": snapshot.get("partial", False),
         "fundamentals_sources": SOURCES,
-        "fundamentals_has_estimates": euro["headline_estimated"] or euro["core_estimated"],
+        "fundamentals_has_estimates": euro.get("headline_estimated", False) or euro.get("core_estimated", False),
     }

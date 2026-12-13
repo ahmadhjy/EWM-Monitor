@@ -1,6 +1,7 @@
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
+from bs4 import BeautifulSoup
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -10,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .live_presence import current_presence
-from .models import LivePresence
+from .models import BrowserPageView, BrowserVisitor, LivePresence
 
 
 @override_settings(TRAFFIC_STATS_ENABLED=True, SITE_INDEXING_ENABLED=True,
@@ -55,6 +56,40 @@ class LivePresenceTests(TestCase):
         self.payload["session"] = "a" * 32
         self.assertEqual(self.ping(HTTP_ORIGIN="https://other.example").status_code, 403)
         self.assertFalse(LivePresence.objects.exists())
+
+    def get_view_token(self, path="/en/", **headers):
+        response = self.client.get(path, HTTP_USER_AGENT="Mozilla/5.0", **headers)
+        grant = BeautifulSoup(response.content, "html.parser").select_one('meta[name="ewm-browser-view"]')
+        return grant["content"] if grant else None
+
+    def test_confirmations_deduplicate_per_page_and_visitors_per_period(self):
+        self.payload.update(path="/en/", visitor="b" * 32)
+        origin = "https://elliottwavemonitor.com"
+        for day in (date(2026, 12, 11), date(2026, 12, 11), date(2026, 12, 12), date(2027, 1, 1)):
+            with patch("content.browser_statistics.timezone.localdate", return_value=day):
+                self.payload["view"] = self.get_view_token()
+                self.assertEqual(self.ping(HTTP_ORIGIN=origin).status_code, 204)
+                self.assertEqual(self.ping(HTTP_ORIGIN=origin).status_code, 204)
+        self.assertEqual(BrowserPageView.objects.count(), 4)
+        self.assertEqual(BrowserVisitor.objects.filter(period="day").count(), 3)
+        self.assertEqual(BrowserVisitor.objects.filter(period="month").count(), 2)
+        digests = list(BrowserVisitor.objects.values_list("digest", flat=True))
+        self.assertEqual(len(set(digests)), 5)
+        self.assertNotIn(self.payload["visitor"], digests)
+
+    def test_confirmations_require_a_matching_signed_document_and_origin(self):
+        self.payload.update(view=self.get_view_token(), visitor="b" * 32)
+        self.ping(HTTP_ORIGIN="https://elliottwavemonitor.com")  # Wrong path.
+        self.payload["path"] = "/en/"
+        self.ping()  # Missing origin.
+        self.ping(HTTP_ORIGIN="https://elliottwavemonitor.com", HTTP_SEC_GPC="1")
+        self.assertFalse(BrowserPageView.objects.exists())
+        self.assertIsNone(self.get_view_token(HTTP_DNT="1"))
+        self.assertIsNone(self.get_view_token(path="/en/invalid-page-for-analytics/"))
+        self.payload["visitor"] = None
+        self.ping(HTTP_ORIGIN="https://elliottwavemonitor.com")
+        self.assertEqual(BrowserPageView.objects.count(), 1)
+        self.assertFalse(BrowserVisitor.objects.exists())
 
     def test_admin_endpoint_requires_staff_view_permission(self):
         url = reverse("admin:content_trafficdaily_live")

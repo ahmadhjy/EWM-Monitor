@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .geography import request_country
+from .browser_statistics import confirm_browser_view
 from .models import LivePresence
 from .traffic import BOT
 
@@ -68,6 +69,9 @@ def presence_ping(request):
     source = source_name(data.get("referrer", "") if isinstance(data.get("referrer", ""), str) else "")
     country = request_country(request)
     try:
+        if (data.get("view") and request.META.get("HTTP_USER_AGENT")
+                and request.META.get("HTTP_ORIGIN", "").rstrip("/") == settings.SITE_URL.rstrip("/")):
+            confirm_browser_view(data["view"], data.get("visitor"), path)
         if not LivePresence.objects.filter(session_hash=digest).update(last_seen=now, path=path, country=country):
             try:
                 with transaction.atomic():

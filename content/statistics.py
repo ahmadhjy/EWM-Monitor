@@ -12,6 +12,7 @@ from django.urls import path
 from django.utils import timezone
 from unfold.admin import ModelAdmin
 
+from .browser_statistics import browser_report
 from .models import TrafficDaily
 from .search_console import PAGE_SIZE, page_number, search_report
 from .geography import country_database_status
@@ -56,8 +57,16 @@ class StatisticsAdmin(ModelAdmin):
         daily = dict(rows.values("date").annotate(total=Sum("views")).values_list("date", "total"))
         peak = max(daily.values(), default=1) or 1
         trend = [{"date": start + timedelta(days=n), "views": daily.get(start + timedelta(days=n), 0)} for n in range(days)]
+        confirmed, unique_days, browser_since, unique_months = browser_report(start, today)
         for point in trend:
             point["height"] = round(point["views"] / peak * 100, 2)
+            day = point["date"]
+            measured = browser_since and day >= browser_since
+            point["confirmed"] = confirmed.get(day, 0) if measured else None
+            point["unique"] = unique_days.get(day, 0) if measured else None
+        months = sorted({point["date"].replace(day=1) for point in trend}, reverse=True)
+        month_rows = [{"month": month, "unique": unique_months.get(month, 0)
+                       if browser_since and month >= browser_since.replace(day=1) else None} for month in months]
         def grouped(field):
             return list(rows.values(field).annotate(total=Sum("views")).order_by("-total", field)[:10])
         pages = grouped("path")
@@ -103,6 +112,9 @@ class StatisticsAdmin(ModelAdmin):
             **self.admin_site.each_context(request), "title": "Statistics", "opts": self.model._meta,
             "days": days, "start": start, "end": today, "ranges": (7, 28, 90),
             "views": totals["views"] or 0, "today_views": daily.get(today, 0),
+            "confirmed_views": sum(confirmed.values()), "browser_since": browser_since,
+            "today_unique": unique_days.get(today, 0), "month_unique": unique_months.get(today.replace(day=1), 0),
+            "month_rows": month_rows,
             "page_count": rows.values("path").distinct().count(), "trend": trend,
             "top_pages": pages, "referrers": grouped("referrer"), "devices": distribution("device"),
             "languages": distribution("language"), "google": google,

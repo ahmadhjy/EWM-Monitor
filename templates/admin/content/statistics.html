@@ -25,17 +25,24 @@
   <section aria-labelledby="traffic-heading">
     <div class="stats-section-heading"><div><span class="stats-eyebrow">On your website</span><h2 id="traffic-heading">Traffic overview</h2><p>{{ start|date:"M j, Y" }} – {{ end|date:"M j, Y" }} · {{ TIME_ZONE }}</p></div><span class="stats-badge">{% if tracking_enabled %}Counting active{% else %}Counting disabled{% endif %}</span></div>
     <div class="stats-cards stats-cards--four" aria-label="Traffic summary">
-      <div><span class="stats-metric-icon" aria-hidden="true">↗</span><span>Page views</span><strong>{{ views }}</strong><small>Total document views in this period</small></div>
-      <div><span class="stats-metric-icon" aria-hidden="true">◷</span><span>Views today</span><strong>{{ today_views }}</strong><small>Since midnight in {{ TIME_ZONE }}</small></div>
+      <div><span class="stats-metric-icon" aria-hidden="true">↗</span><span>Server-recorded views</span><strong>{{ views }}</strong><small>Eligible document requests in this period</small></div>
+      <div><span class="stats-metric-icon" aria-hidden="true">◷</span><span>Server-recorded views today</span><strong>{{ today_views }}</strong><small>Since midnight in {{ TIME_ZONE }}</small></div>
       <div><span class="stats-metric-icon" aria-hidden="true">▤</span><span>Pages viewed</span><strong>{{ page_count }}</strong><small>Distinct website paths visited</small></div>
       <div><span class="stats-metric-icon" aria-hidden="true">◎</span><span>Countries reached</span><strong>{{ country_count }}</strong><small>Known countries across all traffic sources</small></div>
     </div>
+    <div class="stats-cards" aria-label="Browser-confirmed traffic">
+      <div><span>Browser-confirmed views</span><strong>{{ confirmed_views }}</strong><small>Visible pages in the selected period</small></div>
+      <div><span>Unique visitors today</span><strong>{{ today_unique }}</strong><small>Estimated distinct browsers since midnight</small></div>
+      <div><span>Unique visitors this month</span><strong>{{ month_unique }}</strong><small>Estimated distinct browsers this calendar month</small></div>
+    </div>
+    {% if browser_since %}<p class="stats-note">Browser statistics available since {{ browser_since|date:"M j, Y" }}. The first month may be partial. Daily and monthly estimates deduplicate independently.</p>{% else %}<p class="stats-note">Browser statistics will appear as readers visit. Earlier traffic cannot be backfilled.</p>{% endif %}
     <section class="stats-panel">
-      <div class="stats-heading"><div><h3>Daily page views</h3><p>How readership changes across your selected period.</p></div><span class="stats-chart-key"><i></i> Page views</span></div>
+      <div class="stats-heading"><div><h3>Daily traffic</h3><p>Compare server-recorded views, browser confirmations, and unique estimates.</p></div><span class="stats-chart-key"><i></i> Server-recorded views</span></div>
       {% if not views %}<p class="stats-empty">No views recorded for this period yet. The chart will fill as readers visit.</p>{% endif %}
       <div class="stats-chart" role="img" aria-label="Daily page views over the selected period; exact counts available below">{% for point in trend %}<div class="stats-bar" style="--bar-height:{{ point.height }}%" title="{{ point.date|date:'M j' }}: {{ point.views }} views"><i></i></div>{% endfor %}</div>
       <div class="stats-chart-axis"><span>{{ start|date:"M j" }}</span><span>{{ end|date:"M j" }}</span></div>
-      <details><summary>View daily counts</summary><div class="stats-scroll"><table><thead><tr><th scope="col">Date</th><th scope="col">Views</th></tr></thead><tbody>{% for point in trend %}<tr><td>{{ point.date|date:"M j, Y" }}</td><td>{{ point.views }}</td></tr>{% endfor %}</tbody></table></div></details>
+      <details><summary>View daily counts</summary><div class="stats-scroll"><table><thead><tr><th scope="col">Date</th><th scope="col">Server views</th><th scope="col">Browser-confirmed views</th><th scope="col">Unique visitors</th></tr></thead><tbody>{% for point in trend %}<tr><td>{{ point.date|date:"M j, Y" }}</td><td>{{ point.views }}</td><td>{{ point.confirmed|default_if_none:"—" }}</td><td>{{ point.unique|default_if_none:"—" }}</td></tr>{% endfor %}</tbody></table></div></details>
+      <details><summary>View monthly unique visitors</summary><div class="stats-scroll"><table><thead><tr><th scope="col">Calendar month</th><th scope="col">Unique visitors</th></tr></thead><tbody>{% for row in month_rows %}<tr><td>{{ row.month|date:"F Y" }}</td><td>{{ row.unique|default_if_none:"—" }}</td></tr>{% endfor %}</tbody></table></div></details>
     </section>
     <div class="stats-grid">
       <section class="stats-panel"><h3>Popular pages</h3><p>The ten most-read paths on your website.</p><div class="stats-scroll"><table><thead><tr><th scope="col">Page</th><th scope="col">Views</th></tr></thead><tbody>{% for row in top_pages %}<tr><td><a href="{{ row.url }}">{{ row.path }}</a></td><td>{{ row.total }}</td></tr>{% empty %}<tr><td colspan="2">No page views recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
@@ -85,6 +92,6 @@
       </div>
     {% endif %}
   </section>
-  <footer class="stats-privacy"><strong>Designed for privacy</strong><p>Daily statistics store aggregate views without tracking cookies. The live estimate uses a small browser signal once per minute while a public tab is visible. A random tab identifier stays in session storage; only its server-side hash is held briefly, with the latest page, referring domain and approximate country. No IP, query string or full browsing history is retained in this feature. Active means seen within 2 minutes; old signals are removed after 10 minutes. Staff, known bots and Do Not Track / Global Privacy Control requests are excluded. Bot filtering is approximate. Daily aggregates are retained for 180 days; normal server access logs are separate.</p></footer>
+  <footer class="stats-privacy"><strong>Measurement and privacy</strong><p>Browser confirmations come from visible documents. Automated browsers can still send signals. Unique visitor estimates use a random browser identifier that rotates monthly. The dashboard counts period-specific hashes without storing the raw identifier, IP address or browsing history for these counts. Readers can opt out through the privacy page. Staff, known bots and Do Not Track / Global Privacy Control requests are excluded. Live tabs are counted in a separate two-minute window. Count records are retained for up to 180 days.</p></footer>
 </div>
 {% endblock %}

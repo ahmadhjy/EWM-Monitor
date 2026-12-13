@@ -4,7 +4,7 @@ from django.utils import timezone
 import requests
 from zipfile import BadZipFile
 
-from content.market_fundamentals import PROVIDERS, SYMBOLS, providers_for, snapshot_for, would_regress
+from content.market_fundamentals import PROVIDERS, SYMBOLS, merge_snapshot, providers_for
 from content.models import Category, ForecastMarket
 
 
@@ -47,27 +47,24 @@ class Command(BaseCommand):
         failed = []
         refreshed = 0
         for slug, pk in candidates:
-            try:
-                snapshot = snapshot_for(slug, today, feeds)
-            except KeyError as exc:
-                failed.append(f"{slug} ({exc.args[0]} unavailable)")
-                continue
             if dry_run:
+                snapshot, missing = merge_snapshot(slug, today, feeds, {})
                 self.stdout.write(f"{slug}: {snapshot}")
-                continue
-            with transaction.atomic():
-                market = markets.select_for_update(of=("self",)).filter(pk=pk).first()
-                if market is None:
-                    continue
-                if would_regress(slug, market.fundamentals_snapshot, snapshot):
-                    failed.append(f"{slug} (a feed returned older data)")
-                    continue
-                ForecastMarket.objects.filter(pk=pk).update(
-                    fundamentals_snapshot=snapshot, fundamentals_auto_update=True,
-                )
-                refreshed += 1
+            else:
+                with transaction.atomic():
+                    market = markets.select_for_update(of=("self",)).filter(pk=pk).first()
+                    if market is None:
+                        continue
+                    snapshot, missing = merge_snapshot(slug, today, feeds, market.fundamentals_snapshot)
+                    if snapshot and (snapshot != market.fundamentals_snapshot or not market.fundamentals_auto_update):
+                        ForecastMarket.objects.filter(pk=pk).update(
+                            fundamentals_snapshot=snapshot, fundamentals_auto_update=True,
+                        )
+                        refreshed += 1
+            if missing:
+                failed.append(f"{slug} ({', '.join(missing)})")
 
         if not dry_run:
             self.stdout.write(f"Refreshed {refreshed} forecast market(s).")
         if failed:
-            raise CommandError(f"Previous figures retained for: {', '.join(failed)}.")
+            raise CommandError(f"Previous figures retained where available for: {', '.join(failed)}.")

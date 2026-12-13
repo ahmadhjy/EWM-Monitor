@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if browser_view %}<meta name="ewm-browser-view" content="{{ browser_view.token }}" data-month="{{ browser_view.month }}">{% endif %}
   <meta name="theme-color" content="#071427">
   <meta name="color-scheme" content="light">
   <title>{% if seo_object %}{{ seo_object.localized_seo_title }}{% if archive_page_number > 1 %} — {% if is_rtl %}صفحة{% else %}Page{% endif %} {{ archive_page_number }}{% endif %} | {{ site_settings.display_site_name }}{% elif page_title %}{{ page_title }} | {{ site_settings.display_site_name }}{% else %}{{ site_settings.display_site_name }}{% endif %}</title>
