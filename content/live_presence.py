@@ -45,6 +45,8 @@ def source_name(raw):
 def presence_ping(request):
     if not settings.TRAFFIC_STATS_ENABLED or not settings.SITE_INDEXING_ENABLED:
         return HttpResponse(status=204)
+    if request.COOKIES.get("ewm_analytics_consent") != "yes":
+        return HttpResponse(status=204)
     if (request.user.is_staff or BOT.search(request.META.get("HTTP_USER_AGENT", ""))
             or request.META.get("HTTP_DNT") == "1" or request.META.get("HTTP_SEC_GPC") == "1"):
         return HttpResponse(status=204)

@@ -19,6 +19,7 @@ from .models import BrowserPageView, BrowserVisitor, LivePresence
 class LivePresenceTests(TestCase):
     def setUp(self):
         cache.clear()
+        self.client.cookies["ewm_analytics_consent"] = "yes"
         self.payload = {"session": "a" * 32, "path": "/en/news/",
                         "referrer": "https://google.com/search?q=ewm"}
 
@@ -27,6 +28,16 @@ class LivePresenceTests(TestCase):
             return self.client.post(reverse("presence_ping"), json.dumps(self.payload),
                                     content_type="application/json", HTTP_USER_AGENT="Mozilla/5.0",
                                     **headers)
+
+    def test_presence_requires_positive_analytics_consent(self):
+        self.payload.update(path="/en/", view=self.get_view_token(), visitor="b" * 32)
+        del self.client.cookies["ewm_analytics_consent"]
+        self.assertEqual(self.ping(HTTP_ORIGIN="https://elliottwavemonitor.com").status_code, 204)
+        self.client.cookies["ewm_analytics_consent"] = "no"
+        self.assertEqual(self.ping(HTTP_ORIGIN="https://elliottwavemonitor.com").status_code, 204)
+        self.assertFalse(LivePresence.objects.exists())
+        self.assertFalse(BrowserPageView.objects.exists())
+        self.assertFalse(BrowserVisitor.objects.exists())
 
     def test_one_active_tab_updates_without_retaining_token_or_ip(self):
         self.assertEqual(self.ping().status_code, 204)

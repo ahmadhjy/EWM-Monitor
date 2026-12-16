@@ -8,11 +8,13 @@
   {% if is_rtl %}
   <h2>إحصاءات المتصفّح على الموقع</h2>
   <p>يستخدم الموقع معرّفاً عشوائياً في متصفّحك لاحتساب الزيارات المتكرّرة ضمن اليوم والشهر. يتغيّر المعرّف كل شهر، وتُحفظ قيمه المرمّزة حسب الفترة لمدة تصل إلى 180 يوماً.</p>
-  <label><input type="checkbox" data-traffic-opt-out> إيقاف إحصاءات المتصفّح على هذا الجهاز</label>
+  <p>تعمل إحصاءات المتصفّح والتحليلات الاختيارية بعد موافقتك. يحتفظ الخادم أيضاً بإجمالي طلبات الصفحات دون استخدام معرّف المتصفّح.</p>
+  <button type="button" class="cookie-settings-link" data-cookie-settings hidden>إعدادات ملفات تعريف الارتباط</button>
   {% else %}
   <h2>Website browser statistics</h2>
   <p>The site uses a random browser identifier to count repeat visits within a day and month. It changes each month, and its period-specific hashes are retained for up to 180 days.</p>
-  <label><input type="checkbox" data-traffic-opt-out> Turn off EWM browser statistics on this browser</label>
+  <p>Optional browser statistics and analytics run after you allow them. The server also keeps aggregate page-request totals without using the browser identifier.</p>
+  <button type="button" class="cookie-settings-link" data-cookie-settings hidden>Cookie settings</button>
   {% endif %}
 </section>
 {% endif %}

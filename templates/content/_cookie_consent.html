@@ -1,0 +1,11 @@
+{% load content_extras %}
+<section class="cookie-consent" aria-labelledby="cookie-consent-title" data-cookie-banner data-measurement-id="{{ site_settings.google_analytics_id }}" hidden>
+  <h2 id="cookie-consent-title">{% if is_rtl %}خيارات ملفات تعريف الارتباط{% else %}Your cookie choices{% endif %}</h2>
+  <p>{% if is_rtl %}نستخدم ملفات تعريف الارتباط الضرورية لتشغيل الموقع. يمكنك السماح بالتحليلات الاختيارية لمساعدتنا على فهم كيفية استخدام الموقع.{% else %}Essential cookies keep the site working. You can allow optional analytics to help us understand how people use the site.{% endif %}</p>
+  <p data-cookie-privacy hidden>{% if is_rtl %}إعداد الخصوصية في متصفّحك يمنع التحليلات الاختيارية.{% else %}Your browser’s privacy setting blocks optional analytics.{% endif %}</p>
+  <a href="{{ '/privacy-policy/'|localized_path }}">{% ui "Privacy policy" %}</a>
+  <div class="cookie-consent__actions">
+    <button type="button" data-cookie-choice="no">{% if is_rtl %}الضرورية فقط{% else %}Essential only{% endif %}</button>
+    <button type="button" data-cookie-choice="yes">{% if is_rtl %}السماح بالتحليلات{% else %}Allow analytics{% endif %}</button>
+  </div>
+</section>
