@@ -21,6 +21,11 @@
   .header-inner.container { width: min( calc(100% - 40px), 1440px); }
   .brand__logo--header { width: 124px; }
 }
+@media (1280px <= width < 1440px) {
+  .site-header--market-preview .header-inner { gap: 7px; }
+  .site-header--market-preview .primary-nav { gap: 0; }
+  .site-header--market-preview .primary-nav :is(.nav-parent, .nav-placeholder, .nav-item > a) { padding-inline: 5px; font-size: .68rem; }
+}
 @media (max-width: 1279px) {
   .site-header { backdrop-filter: none; }
   .header-inner > .brand { order: 0; margin-inline-end: auto; }

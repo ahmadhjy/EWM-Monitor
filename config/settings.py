@@ -12,6 +12,7 @@ DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 ALLOWED_HOSTS = [item.strip() for item in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if item.strip()]
 SITE_URL = os.getenv("SITE_URL", "http://127.0.0.1:8000").rstrip("/")
 SITE_INDEXING_ENABLED = os.getenv("SITE_INDEXING_ENABLED", "True").lower() == "true"
+MARKET_CALENDAR_ENABLED = os.getenv("MARKET_CALENDAR_ENABLED", "False").lower() == "true"
 TRUST_PROXY_CLIENT_IP = os.getenv("TRUST_PROXY_CLIENT_IP", "False").lower() == "true"
 TRAFFIC_STATS_ENABLED = os.getenv("TRAFFIC_STATS_ENABLED", str(not DEBUG)).lower() == "true"
 TRAFFIC_STATS_RETENTION_DAYS = 180

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/market.css' %}">
+{% endblock %}
+{% block page_layout %}
+  <div class="container market-page" data-market data-quotes-url="{% url 'market_quotes' %}">
+    <nav class="market-nav" aria-label="{% if is_rtl %}الأسواق{% else %}Markets{% endif %}">
+      {% if market_preview_enabled %}<a href="{% url 'market_rates' %}"{% if request.resolver_match.url_name != 'market_calendar' %} aria-current="true"{% endif %}>{% if is_rtl %}الأسعار والرسوم البيانية{% else %}Rates &amp; charts{% endif %}</a>{% endif %}
+      <a href="{% url 'market_calendar' %}"{% if request.resolver_match.url_name == 'market_calendar' %} aria-current="page"{% endif %}>{% if is_rtl %}المفكرة الاقتصادية{% else %}Economic calendar{% endif %}</a>
+    </nav>
+    {% block market_content %}{% endblock %}
+  </div>
+{% endblock %}
+{% block extra_scripts %}<script defer src="{% static 'js/market.js' %}"></script>{% endblock %}

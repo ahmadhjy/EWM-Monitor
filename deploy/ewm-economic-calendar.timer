@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh EWM economic calendar hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ewm-economic-calendar.service
+
+[Install]
+WantedBy=timers.target

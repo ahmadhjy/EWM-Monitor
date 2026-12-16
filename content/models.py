@@ -11,6 +11,8 @@ from django.utils.html import strip_tags
 from django.utils.translation import get_language
 from tinymce.models import HTMLField
 
+from .market_models import EconomicRelease, MarketBar, MarketInsight, MarketQuote, MarketQuoteSample  # noqa: F401
+
 
 BLOCK_END_TAGS = re.compile(r"</(?:p|div|h[1-6]|li|blockquote|figcaption|td|th)\s*>", re.IGNORECASE)
 

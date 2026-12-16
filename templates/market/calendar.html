@@ -1,0 +1,20 @@
+{% extends "market/base.html" %}
+{% block market_content %}
+  <header class="market-hero"><div><h1>{{ page_title }}</h1><p>{% if is_rtl %}مواعيد الإصدارات وقرارات الفائدة من المصادر الرسمية.{% else %}Release schedules and interest-rate decisions from official sources.{% endif %}</p></div></header>
+  <form class="market-filters" method="get">
+    {% if region_filter %}<input name="regions" type="hidden" value="{{ region_filter }}">{% endif %}
+    <label>{% if is_rtl %}الفترة{% else %}Date range{% endif %}<select name="period"><option value="next"{% if period == 'next' %} selected{% endif %}>{% if is_rtl %}الأيام الـ30 المقبلة{% else %}Next 30 days{% endif %}</option><option value="past"{% if period == 'past' %} selected{% endif %}>{% if is_rtl %}الأيام الـ30 الماضية{% else %}Past 30 days{% endif %}</option></select></label>
+    <label>{% if is_rtl %}المنطقة{% else %}Region{% endif %}<select name="region"><option value="">{% if region_filter %}{% if is_rtl %}مناطق الأداة{% else %}Instrument regions{% endif %}{% elif is_rtl %}جميع المناطق{% else %}All connected regions{% endif %}</option>{% for code,label in regions %}<option value="{{ code }}"{% if region == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>{% if is_rtl %}التأثير{% else %}Impact{% endif %}<select name="impact"><option value="">{% if is_rtl %}الكل{% else %}Any impact{% endif %}</option><option value="high"{% if impact == 'high' %} selected{% endif %}>{% if is_rtl %}مرتفع{% else %}High impact{% endif %}</option></select></label>
+    <button type="submit" class="market-button">{% if is_rtl %}تصفية{% else %}Apply filters{% endif %}</button>
+    {% if region_filter %}<a href="{% url 'market_calendar' %}">{% if is_rtl %}إزالة فلتر الأداة{% else %}Clear instrument filter{% endif %}</a>{% endif %}
+  </form>
+  <div class="market-card market-calendar">
+    <p class="market-source">{% if is_rtl %}الأوقات حسب جهازك. تظهر القيم عند توفرها من المصدر.{% else %}Times are shown in your device’s time zone. Values appear when supplied by the source.{% endif %}</p>
+    <div class="market-calendar-table" role="region" aria-label="{{ page_title }}" tabindex="0"><table>
+      <thead><tr><th scope="col">{% if is_rtl %}التوقيت{% else %}Local time{% endif %}</th><th scope="col">{% if is_rtl %}الإصدار{% else %}Release{% endif %}</th><th scope="col">{% if is_rtl %}التأثير{% else %}Impact{% endif %}</th><th scope="col">{% if is_rtl %}الفعلي{% else %}Actual{% endif %}</th><th scope="col">{% if is_rtl %}التوقعات{% else %}Consensus{% endif %}</th><th scope="col">{% if is_rtl %}السابق{% else %}Previous{% endif %}</th></tr></thead>
+      <tbody>{% for event in events %}<tr id="release-{{ event.item.pk }}"><td><time data-local-time datetime="{{ event.item.scheduled_at|date:'c' }}">{{ event.item.scheduled_at|date:'M j, H:i T' }}</time></td><th scope="row"><a href="{{ event.item.source_url }}">{{ event.title }} ↗</a><small>{{ event.region }} · {{ event.item.source }}</small></th><td>{% if event.item.high_impact %}<span class="market-impact">{% if is_rtl %}مرتفع{% else %}High{% endif %}</span>{% elif is_rtl %}متوسط{% else %}Medium{% endif %}</td><td>{{ event.item.actual|default:'—' }}</td><td>{{ event.item.consensus|default:'—' }}</td><td>{{ event.item.previous|default:'—' }}</td></tr>
+      {% empty %}<tr><td colspan="6" class="market-empty">{% if is_rtl %}لا توجد إصدارات مطابقة في المصادر المتاحة.{% else %}No matching releases from the connected sources.{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+{% endblock %}

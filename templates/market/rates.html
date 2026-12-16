@@ -1,0 +1,33 @@
+{% extends "market/base.html" %}
+{% block market_content %}
+  <header class="market-hero">
+    <div><h1>{{ page_title }}</h1><p>{% if is_rtl %}أسعار السوق، الرسوم البيانية وإصدارات الاقتصاد في مكان واحد.{% else %}Follow market prices, charts and the economic releases that move them.{% endif %}</p></div>
+    <div class="market-hero-stat"><strong>{{ instrument_count }}</strong><span>{% if is_rtl %}أداة{% else %}Instruments{% endif %}</span></div>
+  </header>
+  <div class="market-controls">
+    <nav class="market-tabs" aria-label="{% if is_rtl %}فئات الأصول{% else %}Asset classes{% endif %}">
+      <a href="{% url 'market_rates' %}"{% if not group %} aria-current="page"{% endif %}>{% if is_rtl %}جميع الأسواق{% else %}All markets{% endif %}</a>
+      {% for key,label in tabs %}<a href="{% url 'market_group' key %}"{% if group == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <label class="market-search"><span class="sr-only">{% if is_rtl %}ابحث عن أداة{% else %}Find an instrument{% endif %}</span><input type="search" data-instrument-search placeholder="{% if is_rtl %}ابحث عن أداة{% else %}Find an instrument{% endif %}"></label>
+  </div>
+  <div class="market-grid{% if group %} market-grid--single{% endif %}">
+    {% for section in groups %}
+    <section class="market-card" data-instrument-group>
+      <header><h2>{{ section.name }}</h2>{% if not group %}<a href="{% url 'market_group' section.slug %}">{% if is_rtl %}عرض الكل{% else %}View market{% endif %} <span aria-hidden="true">↗</span></a>{% endif %}</header>
+      <ul class="market-list">
+        {% for row in section.rows %}
+        <li data-instrument-entry data-search="{{ row.asset.symbol }} {{ row.asset.slug }} {{ row.name }} {{ row.asset.name }} {{ row.asset.name_ar }}">
+          <a href="{% url 'market_instrument' row.asset.group row.asset.slug %}">
+            <span class="market-symbol"><bdi>{{ row.asset.symbol }}</bdi><small>{{ row.name }}</small></span>
+            {% include "market/_quote.html" %}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="market-source">{% if section.slug == 'crypto' %}Coinbase · {% if is_rtl %}السوق الفورية{% else %}Spot{% endif %}{% else %}Trade[XYZ] · {% if is_rtl %}عقود دائمة{% else %}Perpetual contracts{% endif %}{% endif %}</p>
+    </section>
+    {% endfor %}
+  </div>
+  <p class="market-empty" data-search-empty hidden>{% if is_rtl %}لم يتم العثور على أدوات مطابقة.{% else %}No instruments match that search.{% endif %}</p>
+{% endblock %}

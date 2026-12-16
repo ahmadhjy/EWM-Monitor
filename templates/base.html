@@ -31,7 +31,7 @@
   <link rel="icon" href="{% static 'img/ewm-original-mark.svg' %}" type="image/svg+xml">
   <link rel="preload" href="{% static 'css/site.min.css' %}" as="style">
   <link rel="stylesheet" href="{% static 'css/site.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}?v=markets-1">
   <link rel="stylesheet" href="{% static 'css/editorial.css' %}">
   <script type="application/ld+json">
   {
@@ -86,7 +86,7 @@
       <div class="signal-socials">{% include "content/_social_links.html" %}</div>
     </div>
   </div>
-  <header class="site-header" data-header>
+  <header class="site-header{% if market_calendar_enabled %} site-header--market-preview{% endif %}" data-header>
     <div class="container header-inner">
       <a class="brand" href="{% url 'home' %}" aria-label="{{ site_settings.display_site_name }} {% ui 'Home' %}">
         <span class="brand-logo-frame brand-logo-frame--header"><img class="brand__logo brand__logo--header" src="{% if site_settings.logo %}{{ site_settings.logo.url }}{% else %}{% static 'img/ewm-original-mark.svg' %}{% endif %}" alt="{{ site_settings.display_site_name }}" width="92" height="38"></span>
@@ -114,6 +114,17 @@
           <div class="nav-item has-menu"><a href="{{ '/gold-forecast/'|localized_path }}">{% ui "Commodities" %}</a><div class="nav-menu"><a href="{{ '/gold-forecast/'|localized_path }}">Gold</a><a href="{{ '/silver-forecast/'|localized_path }}">Silver</a><a href="{{ '/crude-oil-forecast/'|localized_path }}">Crude Oil</a></div></div>
           <a href="{{ '/cryptocurriencies-forecast/'|localized_path }}">{% ui "Crypto" %}</a><a href="{{ '/stocks-forecast/'|localized_path }}">{% ui "Stocks" %}</a><a href="{{ '/education/'|localized_path }}">{% ui "Education" %}</a>
         {% endfor %}
+        {% if market_preview_enabled %}
+          <div class="nav-item has-menu">
+            <button class="submenu-toggle nav-parent" type="button" aria-expanded="false" aria-controls="submenu-market-data" data-submenu-toggle>{% if is_rtl %}الأسواق{% else %}Markets{% endif %}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></button>
+            <div class="nav-menu" id="submenu-market-data">
+              <a href="{% url 'market_rates' %}">{% if is_rtl %}الأسعار والرسوم البيانية{% else %}Rates &amp; charts{% endif %}</a>
+              <a href="{% url 'market_calendar' %}">{% if is_rtl %}المفكرة الاقتصادية{% else %}Economic calendar{% endif %}</a>
+            </div>
+          </div>
+        {% elif market_calendar_enabled %}
+          <div class="nav-item"><a href="{% url 'market_calendar' %}">{% if is_rtl %}المفكرة الاقتصادية{% else %}Calendar{% endif %}</a></div>
+        {% endif %}
         <div class="mobile-menu-socials"><span>{% ui "Follow" %}</span><div>{% include "content/_social_links.html" %}</div></div>
       </nav>
       {% include "content/_language_menu.html" %}

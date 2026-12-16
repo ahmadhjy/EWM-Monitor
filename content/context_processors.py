@@ -37,6 +37,8 @@ def site_context(request):
         "primary_menu": primary,
         "footer_menu": footer,
         "language_code": language_code,
+        "market_preview_enabled": settings.DEBUG,
+        "market_calendar_enabled": settings.DEBUG or settings.MARKET_CALENDAR_ENABLED,
         "is_rtl": language_code == "ar",
         "text_direction": "rtl" if language_code == "ar" else "ltr",
     }

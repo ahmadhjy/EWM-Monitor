@@ -1,0 +1,5 @@
+<div class="market-quote" data-quote="{{ row.asset.slug }}">
+  <bdi data-price>{{ row.quote.price|default:'—' }}</bdi>
+  <span class="market-quote-status{% if row.quote.live %} is-live{% endif %}" data-quote-status>{% if row.quote.live %}{% if is_rtl %}مباشر{% else %}Live{% endif %}{% elif row.quote %}{% if is_rtl %}آخر سعر{% else %}Last seen{% endif %}{% else %}{% if is_rtl %}بانتظار السعر{% else %}Awaiting feed{% endif %}{% endif %}</span>
+  {% if show_quote_time %}<time data-quote-time datetime="{{ row.quote.time|default:'' }}"></time>{% endif %}
+</div>

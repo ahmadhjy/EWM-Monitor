@@ -1,0 +1,30 @@
+{% extends "market/base.html" %}
+{% block market_content %}
+  <a class="market-back" href="{% url 'market_group' row.asset.group %}">‹ {{ group_label }}</a>
+  <header class="market-hero market-hero--quote">
+    <div><h1><bdi>{{ row.asset.symbol }}</bdi></h1><p>{{ row.name }} · {% if row.asset.group == 'crypto' %}{% if is_rtl %}آخر صفقة فورية{% else %}Spot last trade{% endif %}{% else %}{% if is_rtl %}سعر عقد دائم{% else %}Perpetual quote{% endif %}{% endif %} · <a href="{{ row.asset.source_url }}" rel="noopener">{{ row.asset.provider }} ↗</a></p></div>
+    {% include "market/_quote.html" with show_quote_time=True %}
+  </header>
+  <div class="market-detail">
+    <section class="market-card market-graph" data-chart-url="{% url 'market_chart' row.asset.group row.asset.slug %}" data-precision="{{ row.asset.precision }}">
+      <header><h2>{% if is_rtl %}حركة السعر{% else %}Price chart{% endif %}</h2><div class="market-chart-tools">
+        <div class="market-segment" aria-label="{% if is_rtl %}الفترة{% else %}Chart period{% endif %}"><button type="button" data-range="1d" aria-pressed="false">1D</button><button type="button" data-range="7d" aria-pressed="true">7D</button><button type="button" data-range="30d" aria-pressed="false">30D</button></div>
+        <div class="market-segment" aria-label="{% if is_rtl %}نوع الرسم{% else %}Chart type{% endif %}"><button type="button" data-mode="candle" aria-pressed="true" aria-label="{% if is_rtl %}شموع{% else %}Candlesticks{% endif %}">▥</button><button type="button" data-mode="line" aria-pressed="false" aria-label="{% if is_rtl %}خط{% else %}Line{% endif %}">∿</button></div>
+      </div></header>
+      <p class="market-chart-status" data-chart-status role="status">{% if is_rtl %}جارٍ تحميل الرسم البياني…{% else %}Loading price history…{% endif %}</p>
+      <div class="market-canvas-wrap" dir="ltr"><canvas data-chart aria-label="{% if is_rtl %}الرسم البياني لسعر الأداة{% else %}Instrument price chart{% endif %}" role="img"></canvas></div>
+      <div class="market-chart-events" data-chart-events hidden></div>
+    </section>
+    <aside class="market-card market-related">
+      <header><h2>{% if is_rtl %}أحداث مرتبطة{% else %}Related events{% endif %}</h2></header>
+      {% for event in events %}
+        <a class="market-related-event" href="{% url 'market_calendar' %}?regions={{ row.asset.regions|join:',' }}#release-{{ event.item.pk }}"><time data-local-time datetime="{{ event.item.scheduled_at|date:'c' }}">{{ event.item.scheduled_at|date:'M j, H:i' }}</time><strong>{{ event.title }}</strong><small>{{ event.region }} · {{ event.item.source }}</small></a>
+      {% empty %}<p class="market-empty">{% if is_rtl %}لا توجد إصدارات قادمة من المصادر المتاحة لهذه الأداة.{% else %}No upcoming releases from the connected sources for this instrument.{% endif %}</p>{% endfor %}
+      <a class="market-more" href="{% url 'market_calendar' %}?regions={{ row.asset.regions|join:',' }}">{% if is_rtl %}عرض المفكرة الاقتصادية{% else %}Open economic calendar{% endif %} ↗</a>
+    </aside>
+  </div>
+  <section class="market-card market-insight"><header><h2>{% if is_rtl %}رؤى الأحداث{% else %}Event insight{% endif %}</h2></header>
+    {% if insight %}<p class="market-source">{% if is_rtl %}ملخص بالذكاء الاصطناعي{% else %}AI-generated brief{% endif %} · <a href="{{ insight.event.source_url }}">{{ insight.event.source }} ↗</a></p><p class="market-insight-body">{{ insight.body }}</p>
+    {% else %}<p class="market-empty">{% if is_rtl %}لم يتم إنشاء ملخص بعد لأحداث هذه الأداة.{% else %}An event brief hasn’t been generated for this instrument yet.{% endif %}</p>{% endif %}
+  </section>
+{% endblock %}
