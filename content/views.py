@@ -193,7 +193,8 @@ def category_detail(request, category):
 
 
 def page_detail(request, page):
-    return render(request, "content/page_detail.html", page_context(request, page, page=page))
+    template = "content/about_us.html" if page.slug == "about-us" else "content/page_detail.html"
+    return render(request, template, page_context(request, page, page=page))
 
 
 def content_detail(request, slug):

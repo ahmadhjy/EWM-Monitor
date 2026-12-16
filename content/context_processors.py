@@ -3,7 +3,7 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 from django.utils.translation import get_language
 
-from .models import Article, Category, MenuItem, SiteSettings
+from .models import Article, Category, MenuItem, Page, SiteSettings
 
 
 def site_context(request):
@@ -34,6 +34,7 @@ def site_context(request):
         "sidebar_forecasts": forecasts[:7],
         "site_url": settings.SITE_URL,
         "site_indexing_enabled": settings.SITE_INDEXING_ENABLED,
+        "about_page_published": Page.objects.filter(slug="about-us", status="published").exists(),
         "primary_menu": primary,
         "footer_menu": footer,
         "language_code": language_code,

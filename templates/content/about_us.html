@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static content_extras %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/about-us.css' %}">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  "@id": "{{ canonical_url|escapejs }}#about",
+  "url": "{{ canonical_url|escapejs }}",
+  "name": "{{ page.display_title|escapejs }}",
+  "description": "{{ page.localized_seo_description|escapejs }}",
+  "inLanguage": "{{ language_code|escapejs }}",
+  "isPartOf": {"@id": "{{ site_url|escapejs }}/#website"},
+  "mainEntity": {"@id": "{{ site_url|escapejs }}/#organization"}
+}
+</script>
+{% endblock %}
+
+{% block page_layout %}
+<div class="about-page">
+  <header class="about-hero">
+    <div class="container about-hero__inner">
+      <nav class="about-breadcrumbs" aria-label="{% ui 'Breadcrumb' %}">
+        <a href="{% url 'home' %}">{% ui 'Home' %}</a><span aria-hidden="true">/</span><span aria-current="page">{{ page.display_title }}</span>
+      </nav>
+      {% if page.display_eyebrow %}<p class="about-eyebrow">{{ page.display_eyebrow }}</p>{% endif %}
+      <h1>{{ page.display_title }}</h1>
+      <p class="about-slogan">{% if is_rtl %}نفهم الأسواق. ونطوّر ذكاء الأسواق المالية.{% else %}Understanding Markets. Advancing Financial Intelligence.{% endif %}</p>
+      <p class="about-intro">{{ page.display_excerpt }}</p>
+    </div>
+  </header>
+  <div class="container about-content">
+    <nav class="about-jump" aria-label="{% if is_rtl %}أقسام الصفحة{% else %}On this page{% endif %}">
+      <a href="#identity">{% if is_rtl %}من نحن{% else %}Who we are{% endif %}</a>
+      <a href="#mission">{% if is_rtl %}رسالتنا{% else %}Our mission{% endif %}</a>
+      <a href="#activities">{% if is_rtl %}ماذا نقدم؟{% else %}What we do{% endif %}</a>
+      <a href="#team">{% if is_rtl %}فريقنا{% else %}Our team{% endif %}</a>
+      <a href="#development">{% if is_rtl %}خارطة التطوير{% else %}Roadmap{% endif %}</a>
+      <a href="#contact">{% if is_rtl %}تواصل معنا{% else %}Contact{% endif %}</a>
+    </nav>
+    {{ page.display_body|localized_content }}
+  </div>
+</div>
+{% endblock %}
